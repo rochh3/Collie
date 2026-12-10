@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="collie-token" content="__COLLIE_TOKEN__">
+  <meta name="color-scheme" content="dark light">
+  <title>Collie · pastorea tus IAs</title>
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/logo-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/tour.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <a class="brand" href="#/">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span><b>Collie</b><small>pastorea tus IAs</small></span>
+      </a>
+      <nav id="nav" class="nav"></nav>
+      <div class="side-foot" id="side-foot"></div>
+    </aside>
+    <div class="main">
+      <header class="top">
+        <button class="search-btn" id="open-palette" type="button">
+          <span class="i" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span><span>Buscar en la bóveda…</span><kbd>Ctrl K</kbd>
+        </button>
+        <div class="top-right" id="top-right"></div>
+      </header>
+      <main id="view" class="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <dialog id="palette" class="palette">
+    <input id="palette-q" type="search" placeholder="Busca skills, conectores, metodologías…" autocomplete="off">
+    <ul id="palette-list" role="listbox"></ul>
+  </dialog>
+  <dialog id="confirm" class="modal"></dialog>
+  <dialog id="lanzador" class="modal lanz"></dialog>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

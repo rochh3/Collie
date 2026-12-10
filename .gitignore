@@ -1,0 +1,15 @@
+.collie/
+node_modules/
+.obsidian/workspace*.json
+.devsecops/
+collie-abrir.sh
+
+# Bóveda de ejemplo: solo contenido propio (las skills importadas de terceros se quedan en local)
+vault/skills/*
+!vault/skills/analizar-hojas-calculo/
+!vault/skills/preparar-actas/
+!vault/skills/redactar-correos/
+!vault/skills/resumir-documentos/
+!vault/skills/revision-seguridad-web/
+vault/packs/pentesting.md
+vault/packs/retest.md

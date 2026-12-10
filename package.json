@@ -1,0 +1,15 @@
+{
+  "name": "collie",
+  "version": "0.1.0",
+  "description": "Hub visual para gestionar conocimiento, metodologías, skills y conectores MCP de varias IAs desde una bóveda Markdown (compatible con Obsidian).",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs",
+    "mcp": "node src/mcp.mjs",
+    "test": "node --test test/"
+  },
+  "license": "MIT"
+}

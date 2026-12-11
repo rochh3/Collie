@@ -104,6 +104,7 @@ test('HTTP: «Abrir» prepara el perfil en otra carpeta, recuerda la elección y
   assert.deepEqual(prefs.oficina, { app: 'codex-terminal', carpeta: trabajo });
   assert.equal(prefs.recientes[0], trabajo);
 
-  // Un perfil con piezas bloqueadas no se abre
+  // Con la revisión de seguridad activada, un perfil con piezas bloqueadas no se abre
+  await fetch(base + '/api/config', { method: 'PUT', headers: H, body: JSON.stringify({ seguridad: true }) });
   assert.equal((await post('/api/packs/demo-riesgo/abrir', { app: 'claude-terminal' })).status, 409);
 });

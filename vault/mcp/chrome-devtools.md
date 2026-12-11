@@ -1,24 +1,21 @@
 ---
-titulo: chrome-devtools
-descripcion: Conector importado de Claude Code.
+titulo: Chrome DevTools
+descripcion: Deja que la IA abra un Chrome aislado y lo depure como en las herramientas de desarrollo (consola, red, rendimiento, capturas).
 tipo: mcp
 transporte: stdio
 estado: activo
-origen: Claude Code
-tags: [importado]
+tags: [navegador, desarrollo]
 command: npx
 args:
   - "-y"
   - chrome-devtools-mcp@latest
   - "--headless"
   - "--isolated"
-  - "--acceptInsecureCerts"
-  - "--executablePath"
-  - /home/rochh/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome
-  - "--chromeArg=--proxy-server=http://127.0.0.1:8899"
-  - "--chromeArg=--ignore-certificate-errors"
 ---
 
-# chrome-devtools
+# Chrome DevTools
 
-Importado de Claude Code.
+Conector oficial de Chrome DevTools para MCP. Con `--isolated` usa un perfil de navegador temporal, sin tus
+sesiones ni cookies, y con `--headless` no abre ventana.
+
+Fija la versión (`chrome-devtools-mcp@x.y.z`) cuando lo uses a diario: `@latest` puede cambiar sin avisar.

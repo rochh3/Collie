@@ -208,6 +208,18 @@ export class Vault {
     return this.get(`${tipo}/${slug}`);
   }
 
+  // Saca una nota de la bóveda moviéndola a `papelera` (no se borra: se puede recuperar a mano).
+  aPapelera(tipo, slug, papelera) {
+    if (tipo === 'skill') throw new Error('las skills no se borran desde aquí');
+    const { abs } = notePath(this.root, tipo, slug);
+    if (!fs.existsSync(abs)) throw new Error(`no existe ${tipo}/${slug}`);
+    const destino = path.join(papelera, TIPOS[tipo].carpeta, `${slug}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}.md`);
+    fs.mkdirSync(path.dirname(destino), { recursive: true });
+    fs.renameSync(abs, destino);
+    this.load();
+    return destino;
+  }
+
   setEstado(tipo, slug, estado) {
     const it = this.get(`${tipo}/${slug}`);
     if (!it) throw new Error('no existe');

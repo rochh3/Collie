@@ -1,5 +1,5 @@
-// Tutorial interactivo estilo videojuego: misiones, niveles, foco sobre la interfaz, XP y logros.
-// Sin dependencias. El progreso se guarda en localStorage (solo comodidad: si falla, el tutorial sigue funcionando).
+// Tutorial guiado: recorre la interfaz paso a paso, resaltando cada parte. Sin dependencias.
+// El progreso (guías hechas y por dónde ibas) se guarda en localStorage: solo comodidad, si falla el tutorial sigue funcionando.
 
 const CLAVE = 'collie-tutorial-v1';
 const leer = () => {
@@ -14,91 +14,78 @@ const guardar = (p) => {
     localStorage.setItem(CLAVE, JSON.stringify(p));
   } catch {}
 };
-const progreso = () => ({ xp: 0, hechas: {}, logros: [], visto: false, ...leer() });
+const progreso = () => ({ hechas: {}, visto: false, ...leer() });
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Mini-marcado para los textos: **negrita**, `código`, saltos de línea.
 const fmt = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>').replace(/\n/g, '<br>');
 
-const RANGOS = [
-  [0, 'Cachorro', '🐶'],
-  [150, 'Aprendiz de pastor', '🐕'],
-  [400, 'Collie de campo', '🐕‍🦺'],
-  [800, 'Maestro pastor', '🏆'],
-];
-const rango = (xp) => RANGOS.filter(([m]) => xp >= m).at(-1);
-
-// ── Misiones ───────────────────────────────────────────────────────────────────
+// ── Guías ──────────────────────────────────────────────────────────────────────
 // Paso: { cap, ruta?, sel?, titulo, texto, accion?: 'click', espera?, interactivo?, opcional?, lado? }
+//  - cap: la zona de la app de la que habla el paso (se muestra junto al número de paso).
 //  - sel: selector (o lista de selectores; vale el primero que exista). Sin sel → tarjeta centrada.
-//  - accion 'click': hay que pulsar lo resaltado para avanzar (con «Hazlo por mí» de escape).
+//  - accion 'click': hay que pulsar lo resaltado para avanzar (con «Hacerlo por mí» de escape).
 //  - espera: selector que debe aparecer tras el clic antes de seguir.
 //  - interactivo: se puede tocar lo resaltado, pero se avanza con «Siguiente».
 
-const pasosPerfil = (slug, nombre, emoji, queVe, carpeta) => [
+const pasosPerfil = (slug, nombre, queVe) => [
   {
     cap: 'Tu perfil',
     ruta: '#/',
-    titulo: `${emoji} Misión: modo ${nombre}`,
-    texto: `Objetivo: que tu IA trabaje **solo** con lo de ${nombre}.\n\nCada perfil es una **carpeta**. Si abres Claude en esa carpeta, solo ve lo de ese perfil.`,
+    titulo: `Un perfil solo para ${nombre}`,
+    texto: `La idea: que tu IA trabaje **solo** con lo de ${nombre}.\n\nCada perfil es una **carpeta**. Si abres Claude en esa carpeta, solo ve lo de ese perfil.`,
   },
-  { cap: 'Tu perfil', ruta: '#/', sel: [`.perfil[data-slug="${slug}"] .perfil-h`, '.perfil .perfil-h'], titulo: 'Este es tu perfil', texto: '**Haz clic** en él para abrirlo.', accion: 'click', espera: '[data-tour="componentes"]' },
+  { cap: 'Tu perfil', ruta: '#/', sel: [`.perfil[data-slug="${slug}"] .perfil-h`, '.perfil .perfil-h'], titulo: 'Este es el perfil', texto: '**Haz clic** en su nombre para abrirlo.', accion: 'click', espera: '[data-tour="componentes"]' },
   { cap: 'Tu perfil', sel: '[data-tour="componentes"]', titulo: '1 · Qué sabrá tu IA', texto: `Lo único que verá: ${queVe}.\nPulsa un grupo si quieres ver qué hay dentro.`, interactivo: true },
   { cap: 'Tu perfil', sel: '[data-tour="destinos"]', titulo: '2 · Con qué IA', texto: 'Marca dónde lo quieres. Con **Claude Code** basta.', interactivo: true },
-  { cap: 'Ábrelo', sel: '[data-tour="instalar"]', titulo: '3 · Abrir', texto: 'Pulsa **▶ Abrir** y Collie lo prepara y abre tu IA **ya dentro del perfil**.\nCon **Elegir carpeta y programa** decides dónde (p. ej. la carpeta de un programa de bug bounty) y con qué (terminal, VS Code…).', interactivo: true },
+  { cap: 'Abrir', sel: '[data-tour="instalar"]', titulo: '3 · Abrir', texto: 'Pulsa **Abrir** y Collie lo prepara y abre tu IA **ya dentro del perfil**.\nCon **Elegir carpeta y programa** decides dónde (p. ej. la carpeta de un proyecto) y con qué (terminal, VS Code…).', interactivo: true },
   {
-    cap: 'Ábrelo',
-    titulo: '🎯 Así de fácil cada día',
-    texto: `En **Mis perfiles**, **▶ Abrir** lo abre en un clic con lo último que elegiste. El ⚙ de al lado cambia la carpeta o el programa.\n\n¿Otra tarea a la vez? Abre otro perfil: van en ventanas distintas y no se mezclan.\n\n⚠️ Lo que tengas en \`~/.claude/skills\` lo ven todos los perfiles: para aislar del todo, deja tus skills solo dentro del perfil.`,
+    cap: 'Abrir',
+    titulo: 'Cada día, un clic',
+    texto: 'En **Mis perfiles**, **Abrir** lo abre con lo último que elegiste. El botón de ajustes de al lado cambia la carpeta o el programa.\n\n¿Otra tarea a la vez? Abre otro perfil: van en ventanas distintas y no se mezclan.\n\nOjo: lo que tengas en `~/.claude/skills` lo ven todos los perfiles. Para aislar del todo, deja tus skills solo dentro del perfil.',
   },
 ];
 
-export const MISIONES = {
+export const GUIAS = {
   completo: {
     titulo: 'Visita guiada',
-    sub: 'Las 4 zonas de Collie en 2 minutos',
-    emoji: '🗺️',
-    xp: 300,
+    sub: 'Las 3 zonas de Collie',
+    min: 2,
     pasos: [
-      { cap: 'Tus perfiles', ruta: '#/', titulo: '¡Guau! Soy Collie 🐾', texto: 'Te ayudo a tener **una IA preparada para cada tarea**, sin que se mezclen.\n\nUsa **→** para avanzar y **Esc** para salir.' },
-      { cap: 'Tus perfiles', sel: '#nav', titulo: 'Solo 4 zonas', texto: '**Mis perfiles**: lo que usarás cada día.\n**Biblioteca**: tus piezas.\n**Asistente** y **Ajustes**.\nAbajo, herramientas que usarás poco.', lado: 'right' },
-      { cap: 'Tus perfiles', sel: '[data-tour="perfiles"] .perfil', titulo: 'Un perfil = una tarea', texto: 'Por ejemplo **Pentesting** o **Trabajo**. Cada uno lleva sus skills, herramientas y notas.' },
-      { cap: 'Tus perfiles', sel: '[data-tour="perfiles"] .perfil .perfil-f', titulo: '▶ Abrir', texto: 'Un clic: Collie prepara el perfil y abre tu IA (terminal, VS Code…) ya dentro.\nEl **⚙** elige carpeta y programa; se recuerda para la próxima vez.' },
-      { cap: 'Tus perfiles', sel: '[data-tour="nuevo-perfil"]', titulo: 'Crea los tuyos', texto: 'Para cualquier otra tarea, crea un perfil y elige qué lleva.' },
-      { cap: 'Biblioteca', sel: '#nav a[href="#/biblioteca/skill"]', titulo: 'La biblioteca', texto: '**Haz clic.** Aquí están las piezas con las que se montan los perfiles.', accion: 'click', espera: '[data-tour="tabs"]' },
-      { cap: 'Biblioteca', sel: '[data-tour="tabs"]', titulo: 'Tipos de pieza', texto: '**Skills**: habilidades. **Herramientas**: programas que la IA puede usar (Burp, navegador…). **Métodos**: cómo trabajas. **Notas**. **Plugins**: paquetes de Claude Code. Y **Tu Obsidian**, conectado sin copiarlo.' },
+      { cap: 'Mis perfiles', ruta: '#/', titulo: 'Hola, soy Collie', texto: 'Te ayudo a tener **una IA preparada para cada tarea**, sin que se mezclen.\n\nUsa **→** para avanzar y **Esc** para salir.' },
+      { cap: 'Mis perfiles', sel: '#nav', titulo: 'Tres zonas', texto: '**Mis perfiles**: lo que usarás cada día.\n**Biblioteca**: tus piezas.\n**Ajustes**: dónde escribe Collie y cómo conectar Claude.\nDebajo, herramientas que usarás poco.', lado: 'right' },
+      { cap: 'Mis perfiles', sel: '[data-tour="perfiles"] .perfil', titulo: 'Un perfil, una tarea', texto: 'Por ejemplo **Oficina** para correos y documentos, o uno para cada proyecto. Cada uno lleva sus skills, herramientas y notas, y tiene su color.' },
+      { cap: 'Mis perfiles', sel: '[data-tour="perfiles"] .perfil .perfil-f', titulo: 'Abrir', texto: 'Un clic: Collie prepara el perfil y abre tu IA (terminal, VS Code…) ya dentro.\nEl botón de ajustes elige carpeta y programa, y se recuerda para la próxima vez.' },
+      { cap: 'Mis perfiles', sel: '[data-tour="nuevo-perfil"]', titulo: 'Crea los tuyos', texto: 'Para cualquier otra tarea, crea un perfil y elige qué lleva.' },
+      { cap: 'Biblioteca', sel: '#nav a[href="#/biblioteca/skill"]', titulo: 'La Biblioteca', texto: '**Haz clic.** Aquí están las piezas con las que se montan los perfiles.', accion: 'click', espera: '[data-tour="tabs"]' },
+      { cap: 'Biblioteca', sel: '[data-tour="tabs"]', titulo: 'Tipos de pieza', texto: '**Skills**: habilidades. **Herramientas**: programas que la IA puede usar (navegador, tus ficheros…). **Métodos**: cómo trabajas. **Notas**. **Plugins**: paquetes de Claude Code. Y **Tu Obsidian**, conectado sin copiarlo.\n\nLos puntos de color de cada pieza dicen en qué perfiles está.' },
       { cap: 'Biblioteca', sel: '[data-tour="importar"]', titulo: 'Trae lo que ya tienes', texto: '**Importar** recoge las skills y herramientas que ya usan tus IAs.' },
-      { cap: 'Seguridad', sel: '#nav a[href="#/seguridad"]', titulo: 'El perro guardián', texto: '**Haz clic.**', accion: 'click', espera: '.view .grid.tight' },
-      { cap: 'Seguridad', sel: '.view .grid.tight', titulo: 'Revisa antes de instalar', texto: 'Collie busca trampas en cada pieza (instrucciones ocultas, comandos peligrosos…). Si algo es grave, **no lo instala** hasta que lo revises.' },
-      { cap: 'Asistente y ajustes', sel: '#nav a[href="#/asistente"]', titulo: 'Asistente', texto: '**Haz clic.**', accion: 'click', espera: '[data-tour="acciones"]' },
-      { cap: 'Asistente y ajustes', sel: '[data-tour="acciones"]', titulo: 'Pídeselo a Claude', texto: '«Crea una skill que…» y la prepara tu Claude de la terminal. Llega como **borrador** para que la apruebes.', lado: 'right' },
-      { cap: 'Asistente y ajustes', sel: '#nav a[href="#/ajustes"]', titulo: 'Ajustes', texto: '**Haz clic.**', accion: 'click', espera: '[data-tour="modo"]' },
-      { cap: 'Asistente y ajustes', sel: '[data-tour="modo"]', titulo: 'Pruebas o de verdad', texto: 'Ahora Collie escribe en una **carpeta de pruebas**. Cuando te fíes, elige **«Mi equipo de verdad»**. Siempre se puede deshacer.' },
-      { cap: 'Asistente y ajustes', titulo: '🏁 ¡Ya está!', texto: 'Eso es todo lo importante.\n\nSiguiente reto: **Misión pentesting**, para dejar tu Claude centrado solo en hacking.' },
+      { cap: 'Ajustes', sel: '#nav a[href="#/ajustes"]', titulo: 'Ajustes', texto: '**Haz clic.**', accion: 'click', espera: '[data-tour="modo"]' },
+      { cap: 'Ajustes', sel: '[data-tour="modo"]', titulo: 'Pruebas o de verdad', texto: 'Ahora Collie escribe en una **carpeta de pruebas**. Cuando te fíes, elige **«Mi equipo de verdad»**. Siempre se puede deshacer.' },
+      { cap: 'Ajustes', titulo: 'Eso es todo', texto: 'Ya conoces lo importante.\n\nSi quieres, sigue con **Tu perfil de oficina** para ver uno por dentro, o con **Crear un perfil** para montar el tuyo.' },
     ],
   },
-  pentesting: {
-    titulo: 'Misión: modo pentesting',
-    sub: 'Claude solo con hunting, Burp y Ciber-brain',
-    emoji: '🛡️',
-    xp: 200,
-    pasos: pasosPerfil('pentesting', 'pentesting', '🛡️', 'tus skills de hunting, Burp, Chrome y tu Ciber-brain'),
+  oficina: {
+    titulo: 'Tu perfil de oficina',
+    sub: 'Correos, actas y documentos, sin nada más',
+    min: 2,
+    pasos: pasosPerfil('oficina', 'la oficina', 'las skills para redactar correos, preparar actas, resumir documentos y analizar hojas de cálculo'),
   },
-  trabajo: {
-    titulo: 'Misión: modo trabajo',
-    sub: 'Cloud y arquitectura, sin nada de hacking',
-    emoji: '☁️',
-    xp: 150,
-    pasos: pasosPerfil('trabajo-cloud', 'trabajo', '☁️', 'tus métodos de arquitectura y migraciones y las skills de documentos'),
+  crear: {
+    titulo: 'Crear un perfil',
+    sub: 'Uno nuevo para tu tarea, de cero',
+    min: 3,
+    pasos: [
+      { cap: 'Crear', ruta: '#/', titulo: 'Un perfil para tu tarea', texto: 'Vamos a montar uno desde cero: por ejemplo **Informes mensuales** o **Atención a clientes**.\n\nNo hace falta acabarlo: puedes salir con **Esc** cuando quieras.' },
+      { cap: 'Crear', ruta: '#/', sel: '[data-tour="nuevo-perfil"]', titulo: 'Crear perfil', texto: '**Haz clic** aquí.', accion: 'click', espera: '.sel-campo' },
+      { cap: 'Crear', sel: '#nf [name="titulo"]', titulo: 'Ponle nombre', texto: 'Algo que reconozcas de un vistazo. La descripción de debajo es opcional.', interactivo: true },
+      { cap: 'Crear', sel: '#nf .colores', titulo: 'Elige su color', texto: 'Lo distingue en **Mis perfiles** y en la **Biblioteca**. El dibujo de fondo de la tarjeta se genera solo a partir del nombre.', interactivo: true },
+      { cap: 'Qué lleva', sel: '.sel-campo .sel-tabs', titulo: 'Qué sabrá tu IA', texto: 'Elige las piezas por tipo: **skills**, **herramientas**, **métodos**, **notas** y **fuentes** como tu Obsidian. El número de cada pestaña dice cuántas llevas.', interactivo: true },
+      { cap: 'Qué lleva', sel: '.sel-campo .sel-pane:not([hidden])', titulo: 'Por categorías', texto: 'Las skills van agrupadas (Ofimática, Programación…). La casilla de cada grupo lo elige entero.\nPara ir directo, usa el **buscador** de arriba; **Solo las elegidas** te deja repasar lo que llevas.', interactivo: true },
+      { cap: 'Qué lleva', sel: '.sel-campo .sel-barra', titulo: 'Crear perfil', texto: 'Cuando lo tengas, pulsa **Crear perfil**. Te lleva a su página para elegir **con qué IA** y **abrirlo**.', interactivo: true },
+      { cap: 'Qué lleva', titulo: 'Se puede cambiar siempre', texto: 'Desde la página del perfil, **Elegir qué lleva** vuelve a este mismo selector.\n\nLo que no elijas no lo verá tu IA en ese perfil.' },
+    ],
   },
-};
-
-const LOGROS = {
-  primer: ['🐾', 'Primeros pasos', 'Completa tu primer paso'],
-  completo: ['🗺️', 'Explorador', 'Termina la visita guiada'],
-  pentesting: ['🛡️', 'Cazador aislado', 'Monta el perfil de pentesting'],
-  trabajo: ['☁️', 'Separa y vencerás', 'Monta el perfil de trabajo'],
-  todo: ['🏆', 'Maestro pastor', 'Completa todas las misiones'],
 };
 
 // ── Motor ──────────────────────────────────────────────────────────────────────
@@ -136,92 +123,47 @@ function montarCapas() {
   raiz.innerHTML = `
     <div class="tour-bloq" data-b="t"></div><div class="tour-bloq" data-b="r"></div><div class="tour-bloq" data-b="b"></div><div class="tour-bloq" data-b="l"></div>
     <div class="tour-spot"><i></i></div>
-    <div class="tour-paw" aria-hidden="true">🐾</div>
-    <section class="tour-card" role="dialog" aria-live="polite" aria-label="Tutorial"></section>
-    <canvas class="tour-fx"></canvas>`;
+    <section class="tour-card" role="dialog" aria-live="polite" aria-label="Tutorial"></section>`;
   document.body.append(raiz);
   return {
     raiz,
     bloq: [...raiz.querySelectorAll('.tour-bloq')],
     spot: raiz.querySelector('.tour-spot'),
-    paw: raiz.querySelector('.tour-paw'),
     card: raiz.querySelector('.tour-card'),
-    fx: raiz.querySelector('.tour-fx'),
   };
-}
-
-function hud(m, i) {
-  const p = progreso();
-  const [, nombreR, emo] = rango(p.xp);
-  const caps = [...new Set(m.pasos.map((x) => x.cap))];
-  const cap = m.pasos[i].cap;
-  const nivel = caps.indexOf(cap) + 1;
-  const pct = Math.round(((i + 1) / m.pasos.length) * 100);
-  return { p, nombreR, emo, caps, cap, nivel, pct };
-}
-
-// Revela el texto palabra a palabra (sin romper el HTML).
-function animarTexto(el) {
-  if (reducido()) return;
-  let k = 0;
-  const walk = (n) => {
-    for (const c of [...n.childNodes]) {
-      if (c.nodeType === 3) {
-        const frag = document.createDocumentFragment();
-        for (const w of c.textContent.split(/(\s+)/)) {
-          if (!w) continue;
-          if (/^\s+$/.test(w)) frag.append(w);
-          else {
-            const s = nodo('span', 'tw');
-            s.textContent = w;
-            s.style.animationDelay = `${Math.min(k++ * 22, 1400)}ms`;
-            frag.append(s);
-          }
-        }
-        c.replaceWith(frag);
-      } else if (c.nodeType === 1 && c.tagName !== 'CODE') walk(c);
-      else if (c.nodeType === 1) {
-        c.classList.add('tw');
-        c.style.animationDelay = `${Math.min(k++ * 22, 1400)}ms`;
-      }
-    }
-  };
-  walk(el);
 }
 
 function pintarTarjeta(m, i, el) {
   const paso = m.pasos[i];
-  const { nombreR, emo, caps, nivel, pct, p } = hud(m, i);
   const c = T.capas.card;
   const ultimo = i === m.pasos.length - 1;
+  const pct = Math.round(((i + 1) / m.pasos.length) * 100);
   c.dataset.modo = paso.accion === 'click' && el ? 'click' : 'info';
   c.innerHTML = `
     <header>
-      <span class="tour-ava" aria-hidden="true"></span>
-      <div class="tour-meta"><span class="tour-lvl">Nivel ${nivel}/${caps.length} · ${esc(paso.cap)}</span><span class="tour-rank">${emo} ${esc(nombreR)} · ${p.xp} XP</span></div>
+      <span class="tour-paso">Paso ${i + 1} de ${m.pasos.length} · ${esc(paso.cap)}</span>
       <button class="tour-x" data-t="salir" title="Salir (Esc)" aria-label="Salir">✕</button>
     </header>
     <h3>${esc(paso.titulo)}</h3>
     <div class="tour-txt">${fmt(paso.texto)}</div>
-    ${c.dataset.modo === 'click' ? '<div class="tour-hint"><span>👉</span> Haz clic en lo que brilla</div>' : ''}
+    ${c.dataset.modo === 'click' ? '<div class="tour-hint">Haz clic en lo resaltado para seguir.</div>' : ''}
     <footer>
-      <div class="tour-bar" title="${pct}%"><i style="width:${pct}%"></i></div>
+      <div class="tour-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
       <div class="tour-btns">
         ${i > 0 ? '<button class="tour-b ghost" data-t="atras" aria-label="Atrás">←</button>' : ''}
-        ${c.dataset.modo === 'click' ? '<button class="tour-b ghost" data-t="hazlo">Hazlo por mí</button>' : `<button class="tour-b primary" data-t="sig">${i === 0 ? '¡Vamos! →' : ultimo ? 'Terminar 🏁' : 'Siguiente →'}</button>`}
+        ${c.dataset.modo === 'click' ? '<button class="tour-b ghost" data-t="hazlo">Hacerlo por mí</button>' : `<button class="tour-b primary" data-t="sig">${i === 0 ? 'Empezar' : ultimo ? 'Terminar' : 'Siguiente'}</button>`}
       </div>
     </footer>`;
-  animarTexto(c.querySelector('.tour-txt'));
   c.classList.remove('in');
   void c.offsetWidth;
   c.classList.add('in');
-  c.querySelector('.tour-b.primary, .tour-b')?.focus({ preventScroll: true });
+  (c.querySelector('.tour-b.primary') ?? c.querySelector('.tour-b'))?.focus({ preventScroll: true });
 }
 
 function colocar() {
   if (!T) return;
-  const { spot, card, bloq, paw } = T.capas;
-  const paso = MISIONES[T.id].pasos[T.i];
+  const { spot, card, bloq } = T.capas;
+  const paso = GUIAS[T.id].pasos[T.i];
   if (T.el && !T.el.isConnected) T.el = buscar(paso.sel);
   const W = innerWidth;
   const H = innerHeight;
@@ -254,10 +196,6 @@ function colocar() {
     Object.assign(t.style, { left: 0, top: 0, width: '100%', height: '100%' });
     for (const x of [rr, bb, l]) x.style.height = '0px';
   }
-  // Huella que señala lo que hay que pulsar
-  paw.style.opacity = r && paso.accion === 'click' ? 1 : 0;
-  if (r) Object.assign(paw.style, { left: `${r.x + r.w - 18}px`, top: `${r.y + r.h - 14}px` });
-
   // Tarjeta: al lado del objetivo con espacio, o centrada.
   let x;
   let y;
@@ -289,89 +227,11 @@ function bucle() {
   if (T) T.raf = requestAnimationFrame(bucle);
 }
 
-async function banner(texto, sub) {
-  const b = nodo('div', 'tour-banner', `<small>${esc(sub)}</small><b>${esc(texto)}</b>`);
-  T.capas.raiz.append(b);
-  await dormir(reducido() ? 500 : 1300);
-  b.classList.add('out');
-  setTimeout(() => b.remove(), 400);
-}
-
-function ganar(xp, x, y) {
-  const p = progreso();
-  const antes = rango(p.xp)[1];
-  p.xp += xp;
-  if (!p.logros.includes('primer')) {
-    p.logros.push('primer');
-    logro('primer');
-  }
-  guardar(p);
-  const f = nodo('div', 'tour-xp', `+${xp} XP`);
-  f.style.left = `${x}px`;
-  f.style.top = `${y}px`;
-  T?.capas.raiz.append(f);
-  setTimeout(() => f.remove(), 1100);
-  const despues = rango(p.xp)[1];
-  if (despues !== antes) setTimeout(() => logroTexto('⭐', `¡Subes de rango!`, despues), 700);
-}
-
-function logroTexto(emo, titulo, sub) {
-  const t = nodo('div', 'tour-logro', `<span>${emo}</span><div><small>${esc(titulo)}</small><b>${esc(sub)}</b></div>`);
-  document.body.append(t);
-  setTimeout(() => t.classList.add('out'), 2800);
-  setTimeout(() => t.remove(), 3300);
-}
-function logro(id) {
-  const [emo, nombre] = LOGROS[id];
-  logroTexto(emo, 'Logro desbloqueado', nombre);
-}
-
-function confeti(canvas, { x, y, n = 160, dur = 2600 } = {}) {
-  if (reducido() || !canvas) return;
-  const ctx = canvas.getContext('2d');
-  canvas.width = innerWidth * devicePixelRatio;
-  canvas.height = innerHeight * devicePixelRatio;
-  ctx.scale(devicePixelRatio, devicePixelRatio);
-  const cs = getComputedStyle(document.documentElement);
-  const colores = ['--c-skill', '--c-mcp', '--c-metodologia', '--c-conocimiento', '--c-pack', '--ok'].map((v) => cs.getPropertyValue(v).trim() || '#a78bfa');
-  const ox = x ?? innerWidth / 2;
-  const oy = y ?? innerHeight / 3;
-  const ps = Array.from({ length: n }, () => {
-    const a = Math.random() * Math.PI * 2;
-    const v = 4 + Math.random() * 9;
-    return { x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, r: 3 + Math.random() * 5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, c: colores[(Math.random() * colores.length) | 0], f: Math.random() < 0.3 };
-  });
-  const t0 = performance.now();
-  const paso = (t) => {
-    const k = (t - t0) / dur;
-    ctx.clearRect(0, 0, innerWidth, innerHeight);
-    if (k >= 1) return;
-    for (const p of ps) {
-      p.vy += 0.28;
-      p.vx *= 0.985;
-      p.x += p.vx;
-      p.y += p.vy;
-      p.rot += p.vr;
-      ctx.save();
-      ctx.globalAlpha = 1 - k * k;
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.fillStyle = p.c;
-      if (p.f) ctx.fillText('🐾', -6, 6);
-      else ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
-      ctx.restore();
-    }
-    requestAnimationFrame(paso);
-  };
-  requestAnimationFrame(paso);
-}
-
 async function irA(i, dir = 1) {
-  const m = MISIONES[T.id];
+  const m = GUIAS[T.id];
   if (i < 0) return;
   if (i >= m.pasos.length) return terminar();
   const paso = m.pasos[i];
-  const prev = m.pasos[T.i];
   T.i = i;
   T.token = (T.token ?? 0) + 1;
   const tok = T.token;
@@ -380,12 +240,6 @@ async function irA(i, dir = 1) {
   guardar(p);
   T.capas.card.classList.add('busy');
   if (paso.ruta && (location.hash || '#/') !== paso.ruta) location.hash = paso.ruta;
-  if (dir > 0 && i > 0 && prev && prev.cap !== paso.cap) {
-    const caps = [...new Set(m.pasos.map((x) => x.cap))];
-    T.capas.card.classList.remove('in');
-    confeti(T.capas.fx, { n: 70, dur: 1600 });
-    await banner(paso.cap, `Nivel ${caps.indexOf(paso.cap) + 1}`);
-  }
   if (tok !== T?.token) return;
   let el = paso.sel ? await esperar(paso.sel, paso.opcional ? 2500 : 5000) : null;
   if (tok !== T?.token) return;
@@ -402,8 +256,6 @@ async function irA(i, dir = 1) {
 
 async function avanzar() {
   if (!T) return;
-  const c = T.capas.card.getBoundingClientRect();
-  ganar(10, c.left + c.width - 90, c.top + c.height - 40);
   await irA(T.i + 1, 1);
 }
 
@@ -419,7 +271,7 @@ function onClickGlobal(ev) {
     else if (t === 'hazlo') T.el?.click();
     return;
   }
-  const paso = MISIONES[T.id].pasos[T.i];
+  const paso = GUIAS[T.id].pasos[T.i];
   if (paso.accion === 'click' && T.el && T.el.contains(ev.target)) {
     const tok = T.token;
     setTimeout(async () => {
@@ -431,6 +283,11 @@ function onClickGlobal(ev) {
 function onKey(ev) {
   if (!T) return;
   if (ev.key === 'Escape') cerrar(true);
+  // Enter en un campo de texto resaltado (p. ej. el nombre del perfil) pasa al siguiente paso en vez de enviar el formulario.
+  else if (ev.key === 'Enter' && ev.target.matches?.('input:not([type="checkbox"]):not([type="radio"])') && T.el?.contains(ev.target)) {
+    ev.preventDefault();
+    avanzar();
+  }
   else if ((ev.key === 'ArrowRight' || ev.key === 'Enter') && T.capas.card.dataset.modo !== 'click' && !ev.target.closest('input,textarea,select')) {
     ev.preventDefault();
     avanzar();
@@ -457,89 +314,77 @@ function cerrar(conAviso) {
   r.classList.remove('on');
   setTimeout(() => r.remove(), 300);
   T = null;
-  if (conAviso) logroTexto('💾', 'Progreso guardado', 'Retómalo desde «Tutorial»');
+  if (conAviso) {
+    const n = nodo('div', 'tour-nota', 'Puedes seguir donde lo dejaste desde <b>Tutorial</b>.');
+    document.body.append(n);
+    setTimeout(() => n.classList.add('out'), 2600);
+    setTimeout(() => n.remove(), 3000);
+  }
 }
 
 function terminar() {
   const id = T.id;
-  const m = MISIONES[id];
+  const m = GUIAS[id];
   const p = progreso();
-  const primera = !p.hechas[id];
   p.hechas[id] = true;
   delete p.pos;
-  if (primera) p.xp += m.xp;
-  const nuevos = [id, ...(Object.keys(MISIONES).every((k) => p.hechas[k]) ? ['todo'] : [])].filter((l) => LOGROS[l] && !p.logros.includes(l));
-  p.logros.push(...nuevos);
   guardar(p);
-  const fx = T.capas.fx;
-  const { card, spot, bloq, paw } = T.capas;
+  const { card, spot, bloq } = T.capas;
   T.el = null;
   cancelAnimationFrame(T.raf);
   spot.setAttribute('data-vacio', '');
   Object.assign(spot.style, { transform: `translate(${innerWidth / 2}px, ${innerHeight / 2}px)`, width: '2px', height: '2px' });
-  paw.style.opacity = 0;
   Object.assign(bloq[0].style, { width: '100%', height: '100%' });
-  const [, nombreR, emo] = rango(p.xp);
+  const otras = Object.entries(GUIAS).filter(([k]) => !p.hechas[k]);
   card.dataset.modo = 'fin';
   card.innerHTML = `
-    <div class="tour-trofeo">${m.emoji}</div>
-    <h3>¡Misión cumplida!</h3>
-    <p class="tour-txt">${esc(m.titulo)}</p>
-    <div class="tour-premios">
-      <div><b>${primera ? `+${m.xp}` : '+0'}</b><small>XP de misión</small></div>
-      <div><b>${p.xp}</b><small>XP total</small></div>
-      <div><b>${emo}</b><small>${esc(nombreR)}</small></div>
-    </div>
-    ${nuevos.length ? `<div class="tour-badges">${nuevos.map((l) => `<span>${LOGROS[l][0]} ${esc(LOGROS[l][1])}</span>`).join('')}</div>` : ''}
+    <header><span class="tour-paso">Guía terminada</span></header>
+    <h3>${esc(m.titulo)}</h3>
+    <p class="tour-txt">${otras.length ? `Te queda${otras.length > 1 ? 'n' : ''} ${otras.length} guía${otras.length > 1 ? 's' : ''} más, por si te sirven.` : 'Has visto todas las guías. Puedes repetirlas cuando quieras desde <b>Tutorial</b>.'}</p>
     <footer><div class="tour-btns" style="margin-left:auto">
       <button class="tour-b ghost" data-t="salir">Cerrar</button>
-      <button class="tour-b primary" data-fin="centro">Más misiones →</button>
+      ${otras.length ? '<button class="tour-b primary" data-fin="centro">Ver las guías</button>' : ''}
     </div></footer>`;
   card.classList.remove('in');
   void card.offsetWidth;
   card.classList.add('in');
   card.style.transform = `translate(${(innerWidth - card.offsetWidth) / 2}px, ${(innerHeight - card.offsetHeight) / 2}px)`;
-  card.querySelector('[data-fin]').addEventListener('click', () => {
+  card.querySelector('[data-fin]')?.addEventListener('click', () => {
     cerrar(false);
     abrirCentro();
   });
-  confeti(fx, { n: 220, dur: 3200 });
-  nuevos.forEach((l, k) => setTimeout(() => logro(l), 600 + k * 900));
+  (card.querySelector('.tour-b.primary') ?? card.querySelector('.tour-b'))?.focus({ preventScroll: true });
 }
 
-// ── Centro de misiones ─────────────────────────────────────────────────────────
+// ── Lista de guías ─────────────────────────────────────────────────────────────
 export function abrirCentro() {
   if (T) cerrar(false);
   document.querySelector('.tour-centro')?.remove();
   const p = progreso();
   p.visto = true;
   guardar(p);
-  const [min, nombreR, emo] = rango(p.xp);
-  const sig = RANGOS.find(([m]) => m > p.xp);
-  const pct = sig ? Math.round(((p.xp - min) / (sig[0] - min)) * 100) : 100;
   const c = nodo('div', 'tour-centro');
   c.innerHTML = `
-    <div class="tc-panel" role="dialog" aria-modal="true" aria-label="Centro de misiones">
+    <div class="tc-panel" role="dialog" aria-modal="true" aria-label="Tutorial">
       <button class="tour-x" data-c="x" aria-label="Cerrar">✕</button>
       <div class="tc-head">
-        <span class="tour-ava big" aria-hidden="true"></span>
+        <span class="tour-ava" aria-hidden="true"></span>
         <div>
-          <small>Centro de misiones</small>
-          <h2>¿Qué aprendemos hoy?</h2>
-          <div class="tc-rank"><span>${emo} ${esc(nombreR)}</span><div class="tour-bar"><i style="width:${pct}%"></i></div><span class="faint">${p.xp} XP${sig ? ` / ${sig[0]}` : ''}</span></div>
+          <small>Tutorial</small>
+          <h2>¿Por dónde empezamos?</h2>
+          <p>Guías cortas que recorren la app contigo, paso a paso.</p>
         </div>
       </div>
       <div class="tc-list">
-        ${Object.entries(MISIONES).map(([id, m], k) => {
-          const enCurso = p.pos?.id === id && p.pos.i > 0;
-          return `<button class="tc-mision ${p.hechas[id] ? 'hecha' : ''}" data-m="${id}" style="--k:${k}">
-            <span class="tc-emo">${m.emoji}</span>
-            <span class="tc-body"><b>${esc(m.titulo)}</b><small>${esc(m.sub)} · ${m.pasos.length} pasos</small></span>
-            <span class="tc-tag">${p.hechas[id] ? '✓ Hecha' : enCurso ? `Continuar ${p.pos.i + 1}/${m.pasos.length}` : `+${m.xp} XP`}</span>
+        ${Object.entries(GUIAS).map(([id, m], k) => {
+          const enCurso = p.pos?.id === id && p.pos.i > 0 && !p.hechas[id];
+          return `<button class="tc-mision ${p.hechas[id] ? 'hecha' : ''}" data-m="${id}">
+            <span class="tc-n">${String(k + 1).padStart(2, '0')}</span>
+            <span class="tc-body"><b>${esc(m.titulo)}</b><small>${esc(m.sub)} · ${m.pasos.length} pasos, unos ${m.min} min</small></span>
+            <span class="tc-tag">${p.hechas[id] ? 'Hecha' : enCurso ? `Seguir en el paso ${p.pos.i + 1}` : 'Empezar'}</span>
           </button>`;
         }).join('')}
       </div>
-      <div class="tc-logros">${Object.entries(LOGROS).map(([id, [e, n, d]]) => `<span class="${p.logros.includes(id) ? 'on' : ''}" title="${esc(d)}">${e}<small>${esc(n)}</small></span>`).join('')}</div>
       <p class="tc-foot">Atajo: pulsa <kbd>?</kbd> en cualquier pantalla para volver aquí.</p>
     </div>`;
   document.body.append(c);

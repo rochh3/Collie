@@ -35,7 +35,7 @@ Ejecutar: `npm test` (Node test runner, sin dependencias). **Resultado 2026-12-0
 1. **Interfaz en navegador** (Chrome, 1440×900): inicio, ficha con hallazgos, plan con diff, aplicar → idempotente, grafo, asistente con orden en cola. Sin errores de consola.
 2. **Claude real usando Collie como MCP** (headless, `--mcp-config` aislado, sin tocar la config del usuario): Claude buscó la metodología, creó la skill `preparar-actas` como **borrador** enlazada con [[metodologia-trabajo-con-ia]] y [[revision-en-dos-pasos]], y apareció en la web para aprobar.
 
-3. **Perfiles con datos reales (modo pruebas)**: Ciber-brain conectado (199 notas, 31 privadas), 83 skills y 3 MCP importados, 22 falsos positivos revisados y aceptados. Claude real abierto en `perfiles-ia/pentesting` encontró las notas de IDOR y contó 31 notas de programas; en `perfiles-ia/trabajo` no vio ni la fuente ni nada de seguridad.
+3. **Perfiles con datos reales (modo pruebas)**: una bóveda de Obsidian real conectada (unas 200 notas, parte en carpetas privadas), más de 80 skills y 3 MCP importados. Claude abierto en la carpeta de un perfil de seguridad encontró las notas de la fuente, incluidas las privadas que ese perfil permite; abierto en la de un perfil de trabajo no vio ni la fuente ni nada de seguridad.
 
 ## Pendiente de probar
 - Canal con una sesión interactiva real (`claude --dangerously-load-development-channels server:collie`).

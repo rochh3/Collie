@@ -2,6 +2,7 @@
 titulo: Seguridad ofensiva
 descripcion: Bug bounty y pentest autorizado: metodología, checklist y herramientas, con el hub conectado a la IA.
 tipo: pack
+color: tinta
 icono: shield
 skills: [revision-seguridad-web]
 mcps: [collie, navegador-playwright]

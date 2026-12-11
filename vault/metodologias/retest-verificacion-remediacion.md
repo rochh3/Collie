@@ -22,7 +22,7 @@ el alcance. El documento manda; si describe cómo se explotó algo, se siguen **
 
 1. **Reproduce** siguiendo el PoC del informe lo más fielmente posible.
 2. Si los pasos no bastan (entorno cambiado, WAF nuevo, detalle omitido), apóyate en
-   [[flujo-bug-bounty]] y en Ciber-brain para completar técnica/payloads — sin salir de la
+   [[flujo-bug-bounty]] y en tu base de conocimiento para completar técnica/payloads — sin salir de la
    vulnerabilidad original.
 3. **Clasifica**:
    - **Remediado** — ya no explotable; explica qué lo bloquea.
@@ -52,4 +52,4 @@ Tabla de retest, una fila por hallazgo original:
 
 Una carpeta por cliente dentro del perfil (`<cliente>/entrada/` para el informe original,
 `<cliente>/resultado/` para la tabla y evidencias). El registro persistente confidencial va en
-el Ciber-brain (`04-Programas/<Empresa>-Retest/`), no en la bóveda de Collie.
+tu base de conocimiento privada (p. ej. tu vault de Obsidian), no en la bóveda de Collie.

@@ -179,10 +179,45 @@ test('HTTP: token, host, origen y flujo de API', async () => {
   const reg = await (await fetch(`${base}/api/packs/oficina/aplicar`, { method: 'POST', headers: H, body: JSON.stringify({ destinos: ['claude-code'], alcance: 'global' }) })).json();
   assert.ok(reg.ficheros.length > 3);
   assert.ok(fs.existsSync(path.join(dir, '.collie/pruebas-home/.claude/skills/redactar-correos/SKILL.md')));
+  // la revisión de seguridad es opcional: desactivada por defecto, al activarla bloquea lo de riesgo alto
+  assert.equal(st.config.seguridad, false);
+  const planRiesgo = await (await fetch(`${base}/api/packs/demo-riesgo/plan`, { method: 'POST', headers: H, body: '{}' })).json();
+  assert.equal(planRiesgo.bloqueado, false, 'sin la revisión activada no bloquea');
+  assert.equal((await fetch(`${base}/api/config`, { method: 'PUT', headers: H, body: JSON.stringify({ seguridad: 'si' }) })).status, 400);
+  await fetch(`${base}/api/config`, { method: 'PUT', headers: H, body: JSON.stringify({ seguridad: true }) });
   const bloqueado = await fetch(`${base}/api/packs/demo-riesgo/aplicar`, { method: 'POST', headers: H, body: '{}' });
   assert.equal(bloqueado.status, 400);
+  assert.equal((await (await fetch(`${base}/api/estado`, { headers: H })).json()).config.destino, 'pruebas', 'activar la revisión no cambia el destino');
   await fetch(`${base}/api/aplicaciones/${reg.id}/deshacer`, { method: 'POST', headers: H });
   assert.ok(!fs.existsSync(path.join(dir, '.collie/pruebas-home/.claude/skills')));
+
+  // elegir las piezas de un perfil: valida que existan y no toca lo que no se manda
+  const piezas = (b) => fetch(`${base}/api/packs/oficina/piezas`, { method: 'PUT', headers: H, body: JSON.stringify(b) });
+  assert.equal((await piezas({ skills: ['no-existe'] })).status, 400);
+  assert.equal((await piezas({ skills: ['../../etc'] })).status, 400);
+  assert.equal((await piezas({ skills: 'resumir-documentos' })).status, 400);
+  assert.equal((await piezas({ fuentes: ['ninguna'] })).status, 400);
+  assert.equal((await fetch(`${base}/api/packs/no-existe/piezas`, { method: 'PUT', headers: H, body: '{}' })).status, 404);
+  const antes = await (await fetch(`${base}/api/items/pack/oficina`, { headers: H })).json();
+  assert.equal((await piezas({ skills: ['resumir-documentos', 'resumir-documentos'], conocimiento: [] })).status, 200);
+  const despues = await (await fetch(`${base}/api/items/pack/oficina`, { headers: H })).json();
+  assert.deepEqual(despues.componentes.skill, ['resumir-documentos']);
+  assert.deepEqual(despues.componentes.conocimiento, []);
+  assert.deepEqual(despues.componentes.mcp, antes.componentes.mcp, 'lo que no se manda no cambia');
+  assert.equal(despues.titulo, antes.titulo);
+
+  // borrar un perfil: lo retira de donde esté instalado y su nota va a la papelera, no se pierde
+  await fetch(`${base}/api/packs/oficina/aplicar`, { method: 'POST', headers: H, body: JSON.stringify({ destinos: ['claude-code'], alcance: 'global' }) });
+  assert.ok(fs.existsSync(path.join(dir, '.collie/pruebas-home/.claude/skills/resumir-documentos/SKILL.md')));
+  assert.equal((await fetch(`${base}/api/packs/no-existe`, { method: 'DELETE', headers: H })).status, 404);
+  assert.equal((await fetch(`${base}/api/packs/oficina`, { method: 'DELETE' })).status, 401, 'sin token no se borra');
+  const borrado = await (await fetch(`${base}/api/packs/oficina`, { method: 'DELETE', headers: H })).json();
+  assert.equal(borrado.retiradas.length, 1);
+  assert.ok(!fs.existsSync(path.join(dir, '.collie/pruebas-home/.claude/skills/resumir-documentos')), 'se retira de la IA');
+  assert.ok(!fs.existsSync(path.join(dir, 'vault/packs/oficina.md')));
+  assert.ok(fs.existsSync(borrado.papelera) && borrado.papelera.startsWith(path.join(dir, '.collie/papelera')));
+  assert.ok(fs.existsSync(path.join(dir, 'vault/skills/resumir-documentos/SKILL.md')), 'las piezas no se tocan');
+  assert.equal((await fetch(`${base}/api/items/pack/oficina`, { headers: H })).status, 404);
 
   // los valores de credenciales nunca vuelven por la API
   await fetch(`${base}/api/secretos`, { method: 'PUT', headers: H, body: JSON.stringify({ nombre: 'GITHUB_TOKEN', valor: 'ghp_secreto' }) });

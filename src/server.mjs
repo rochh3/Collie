@@ -45,7 +45,9 @@ const leerJson = (f, def) => {
     return def;
   }
 };
-const config = () => ({ destino: 'pruebas', ...leerJson(CONFIG_F, {}) });
+const config = () => ({ destino: 'pruebas', seguridad: false, ...leerJson(CONFIG_F, {}) });
+// Con la revisión de seguridad desactivada (por defecto) los hallazgos no bloquean la instalación.
+const conSeguridad = (plan) => (config().seguridad ? plan : { ...plan, bloqueado: false });
 const raizDestino = () => (config().destino === 'real' ? os.homedir() : path.join(ESTADO_DIR, 'pruebas-home'));
 const secretos = () => leerJson(SECRETOS_F, {});
 const guardarSecreto = (k, v) => {
@@ -89,7 +91,7 @@ async function body(req) {
   }
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 function serveStatic(req, res, url) {
@@ -105,7 +107,7 @@ const categorias = new Categorias(path.join(ESTADO_DIR, 'categorias.json'));
 const resumenItem = (x, scan) => ({
   id: x.id, tipo: x.tipo, slug: x.slug, titulo: x.titulo, descripcion: x.descripcion, tags: x.tags, estado: x.estado, icono: x.icono,
   enlaces: x.salientes.length, backlinks: x.backlinks.length, actualizado: x.actualizado, riesgo: scan?.nivel ?? null,
-  ...(x.tipo === 'pack' ? { componentes: x.componentes, destinos: x.destinos, fuentes: x.fuentes, alcance: x.alcance, accesoPrivado: x.accesoPrivado, plugins: x.plugins, aislarPlugins: x.aislarPlugins } : {}),
+  ...(x.tipo === 'pack' ? { color: typeof x.data.color === 'string' ? x.data.color : null, componentes: x.componentes, destinos: x.destinos, fuentes: x.fuentes, alcance: x.alcance, accesoPrivado: x.accesoPrivado, plugins: x.plugins, aislarPlugins: x.aislarPlugins } : {}),
   ...(x.tipo === 'mcp' ? { transporte: String(x.data.transporte ?? (x.data.url ? 'http' : 'stdio')) } : {}),
   ...(x.tipo === 'skill' ? { clase: categorias.de(x) } : {}),
 });
@@ -180,12 +182,12 @@ const rutas = [
   ['POST', /^\/api\/packs\/([a-z0-9-]+)\/plan$/, async (req, url, [, slug]) => {
     const b = await body(req);
     vault.load();
-    return planificar({ ...ctxPlan(b), packSlug: slug });
+    return conSeguridad(planificar({ ...ctxPlan(b), packSlug: slug }));
   }],
   ['POST', /^\/api\/packs\/([a-z0-9-]+)\/aplicar$/, async (req, url, [, slug]) => {
     const b = await body(req);
     vault.load();
-    const plan = planificar({ ...ctxPlan(b), packSlug: slug });
+    const plan = conSeguridad(planificar({ ...ctxPlan(b), packSlug: slug }));
     return aplicar(plan, { estadoDir: ESTADO_DIR, forzar: b.forzar === true });
   }],
   ['GET', /^\/api\/aplicaciones$/, () => cargarEstado(ESTADO_DIR).aplicaciones],
@@ -204,9 +206,17 @@ const rutas = [
   }],
   ['PUT', /^\/api\/config$/, async (req) => {
     const b = await body(req);
-    if (!['pruebas', 'real'].includes(b.destino)) throw new HttpError(400, 'destino: pruebas o real');
-    if (b.destino === 'real' && b.confirmo !== 'ESCRIBIR EN MI EQUIPO') throw new HttpError(400, 'confirmación requerida');
-    fs.writeFileSync(CONFIG_F, JSON.stringify({ ...config(), destino: b.destino }, null, 2));
+    const nueva = { ...config() };
+    if ('seguridad' in b) {
+      if (typeof b.seguridad !== 'boolean') throw new HttpError(400, 'seguridad: true o false');
+      nueva.seguridad = b.seguridad;
+    }
+    if ('destino' in b || !('seguridad' in b)) {
+      if (!['pruebas', 'real'].includes(b.destino)) throw new HttpError(400, 'destino: pruebas o real');
+      if (b.destino === 'real' && b.confirmo !== 'ESCRIBIR EN MI EQUIPO') throw new HttpError(400, 'confirmación requerida');
+      nueva.destino = b.destino;
+    }
+    fs.writeFileSync(CONFIG_F, JSON.stringify(nueva, null, 2));
     return { ...config(), raiz: raizDestino() };
   }],
   ['GET', /^\/api\/secretos$/, () => Object.keys(secretos())], // nunca se devuelven los valores
@@ -273,6 +283,51 @@ const rutas = [
     vault.save('pack', slug, buildNote(data, it.cuerpo ?? ''));
     return { plugins: lista, aislar: data.aislar_plugins !== false };
   }],
+  // Borrar un perfil: primero lo retira de donde esté instalado (con copia y deshacer), luego mueve su nota
+  // a .collie/papelera. Las piezas que lleva no se tocan.
+  ['DELETE', /^\/api\/packs\/([a-z0-9-]+)$/, (req, url, [, slug]) => {
+    vault.load();
+    if (!vault.get(`pack/${slug}`)) throw new HttpError(404, 'no existe ese perfil');
+    const retiradas = [];
+    for (const i of instalaciones(ESTADO_DIR).filter((x) => x.pack === slug)) {
+      aplicar(planRetirada({ estadoDir: ESTADO_DIR, clave: i.clave }), { estadoDir: ESTADO_DIR });
+      retiradas.push(i.raiz);
+    }
+    const papelera = vault.aPapelera('pack', slug, path.join(ESTADO_DIR, 'papelera'));
+    return { ok: true, retiradas, papelera };
+  }],
+  // Cambiar qué piezas y fuentes lleva un perfil (el selector de «Qué sabrá tu IA»).
+  ['PUT', /^\/api\/packs\/([a-z0-9-]+)\/piezas$/, async (req, url, [, slug]) => {
+    const b = await body(req);
+    vault.load();
+    const it = vault.get(`pack/${slug}`);
+    if (!it) throw new HttpError(404, 'no existe ese perfil');
+    const data = { ...it.data };
+    const lista = (v, campo) => {
+      if (v === undefined) return null;
+      if (!Array.isArray(v) || v.length > 1000) throw new HttpError(400, `${campo} debe ser una lista`);
+      return [...new Set(v.map(String))];
+    };
+    for (const [campo, tipo] of [['skills', 'skill'], ['mcps', 'mcp'], ['metodologias', 'metodologia'], ['conocimiento', 'conocimiento']]) {
+      const l = lista(b[campo], campo);
+      if (!l) continue;
+      const malas = l.filter((s) => !SLUG_RE.test(s) || !vault.get(`${tipo}/${s}`));
+      if (malas.length) throw new HttpError(400, `no existe: ${malas.slice(0, 3).map((s) => `${tipo}/${s}`).join(', ')}`);
+      data[campo] = l;
+    }
+    const conectadas = new Set(fuentes.lista().map((f) => f.id));
+    for (const campo of ['fuentes', 'acceso_privado']) {
+      const l = lista(b[campo], campo);
+      if (!l) continue;
+      const malas = l.filter((f) => !conectadas.has(f));
+      if (malas.length) throw new HttpError(400, `fuente no conectada: ${malas[0]}`);
+      data[campo] = l;
+    }
+    // Acceso privado solo tiene sentido en fuentes que el perfil incluye.
+    if (Array.isArray(data.acceso_privado)) data.acceso_privado = data.acceso_privado.filter((f) => (data.fuentes ?? []).includes(f));
+    vault.save('pack', slug, buildNote(data, it.cuerpo ?? ''));
+    return { ok: true };
+  }],
   // ── Lanzador: abrir un perfil en una carpeta con el programa elegido ──
   ['GET', /^\/api\/apps$/, () => ({ entorno: entorno(), apps: appsDisponibles() })],
   ['GET', /^\/api\/carpetas$/, (req, url) => {
@@ -303,7 +358,7 @@ const rutas = [
     // Se conservan las IAs que ya tenía instaladas esa carpeta y se añade la del programa elegido.
     const previas = instalaciones(ESTADO_DIR).find((i) => i.pack === slug && i.alcance === 'perfil' && i.raiz === raiz)?.destinos ?? [];
     const destinos = [...new Set([...previas, APPS[b.app].destino])];
-    const plan = planificar({ ...ctxPlan({ alcance: 'perfil', destinos }), packSlug: slug, carpeta });
+    const plan = conSeguridad(planificar({ ...ctxPlan({ alcance: 'perfil', destinos }), packSlug: slug, carpeta }));
     if (plan.bloqueado) throw new HttpError(409, 'Este perfil tiene piezas bloqueadas por seguridad. Ábrelo en Collie y revísalas antes.');
     const cambios = plan.cambios.filter((c) => c.accion !== 'sin cambios').length;
     const registro = cambios ? aplicar(plan, { estadoDir: ESTADO_DIR }) : null;

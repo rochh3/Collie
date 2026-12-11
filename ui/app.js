@@ -1,5 +1,5 @@
 import { renderMarkdown, esc } from './md.js';
-import { mountGraph } from './graph.js';
+import { PALETA, hexDe, svgParcela } from './topo.js';
 import { abrirCentro, autoArranque } from './tour.js';
 
 // ── Utilidades ─────────────────────────────────────────────────────────────────
@@ -80,7 +80,9 @@ const TIPOS = {
 const itemIcon = (it) => (it.icono && ICONS[it.icono] ? it.icono : TIPOS[it.tipo]?.icon);
 const tile = (it) => h`<span class="ico-tile" data-tipo="${it.tipo}">${icon(itemIcon(it))}</span>`;
 const RIESGO = { ok: 'Seguro', bajo: 'Bajo', medio: 'Revisar', alto: 'Riesgo alto' };
-const riskChip = (n) => (n ? h`<span class="tag risk risk-${n}"><span class="dot"></span>${RIESGO[n]}</span>` : '');
+// La revisión de seguridad es opcional (Ajustes): desactivada, no se muestra nada de riesgo.
+const seg = () => !!ESTADO?.config?.seguridad;
+const riskChip = (n) => (n && seg() ? h`<span class="tag risk risk-${n}"><span class="dot"></span>${RIESGO[n]}</span>` : '');
 const draftChip = (it) => (it.estado === 'borrador' ? h`<span class="tag draft">${icon('edit')}borrador</span>` : '');
 const fecha = (iso) => (iso ? new Date(iso).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
@@ -112,33 +114,28 @@ function pintarNav() {
   const c = ESTADO?.porTipo ?? {};
   const ruta = location.hash || '#/';
   const enPerfiles = ruta === '#/' || ruta === '' || ruta.startsWith('#/pack') || ruta === '#/nueva/pack';
-  const enBiblio = !enPerfiles && /^#\/(biblioteca|item|fuente|grafo|nueva|plugins)/.test(ruta);
-  const link = (href, ic, label, on, count) =>
-    h`<a href="${href}" ${raw(on ? 'aria-current="page"' : '')}>${icon(ic)}<span>${label}</span>${count ? h`<span class="count">${count}</span>` : ''}</a>`;
+  const enBiblio = !enPerfiles && /^#\/(biblioteca|item|fuente|nueva|plugins)/.test(ruta);
+  // Las zonas principales van numeradas, como el índice de un cuaderno; las herramientas, sin número.
+  const link = (href, n, label, on, count) =>
+    h`<a href="${href}" ${raw(on ? 'aria-current="page"' : '')}><span class="n">${n}</span><span>${label}</span>${count ? h`<span class="count">${count}</span>` : ''}</a>`;
   const total = (c.skill ?? 0) + (c.mcp ?? 0) + (c.metodologia ?? 0) + (c.conocimiento ?? 0);
   $('#nav').innerHTML = out([
-    link('#/', 'package', 'Mis perfiles', enPerfiles),
-    link('#/biblioteca/skill', 'book', 'Biblioteca', enBiblio, total),
-    link('#/asistente', 'bot', 'Asistente', ruta.startsWith('#/asistente')),
-    link('#/ajustes', 'settings', 'Ajustes', ruta.startsWith('#/ajustes')),
+    link('#/', '01', 'Mis perfiles', enPerfiles),
+    link('#/biblioteca/skill', '02', 'Biblioteca', enBiblio, total),
+    link('#/ajustes', '03', 'Ajustes', ruta.startsWith('#/ajustes')),
     h`<div class="sep">Herramientas</div>`,
-    link('#/importar', 'download', 'Importar', ruta.startsWith('#/importar')),
-    link('#/seguridad', 'shield', 'Seguridad', ruta.startsWith('#/seguridad'), ESTADO?.riesgo?.alto),
+    link('#/importar', '', 'Importar', ruta.startsWith('#/importar')),
+    seg() ? link('#/seguridad', '', 'Seguridad', ruta.startsWith('#/seguridad'), ESTADO?.riesgo?.alto) : '',
   ]);
   $('#side-foot').innerHTML = '';
 }
 
 function pintarTop() {
   if (!ESTADO) return;
-  const cn = ESTADO.canal;
-  const cls = cn.conectado ? (cn.canal ? 'on' : 'half') : '';
-  const n = cn.sesiones?.length ?? 0;
-  const txt = cn.conectado ? (cn.canal ? `Claude conectado${n > 1 ? ` · ${n} sesiones` : ''}` : `${n} sesión(es) MCP · sin canal`) : 'Claude desconectado';
   const dest = ESTADO.config.destino === 'real' ? 'Escribe en tu equipo' : 'Modo pruebas';
   $('#top-right').innerHTML = out(h`
     <button class="btn sm tour-launch" data-action="tutorial" title="Tutorial interactivo (tecla ?)">${icon('compass')}Tutorial</button>
-    <a href="#/ajustes" data-tour="modo-chip" class="status ${ESTADO.config.destino === 'real' ? 'half' : ''}" title="${ESTADO.raiz}">${icon(ESTADO.config.destino === 'real' ? 'alert' : 'lock')}${dest}</a>
-    <a href="#/asistente" data-tour="canal-chip" class="status ${cls}"><span class="dot"></span>${txt}</a>`);
+    <a href="#/ajustes" data-tour="modo-chip" class="status ${ESTADO.config.destino === 'real' ? 'half' : ''}" title="${ESTADO.raiz}">${icon(ESTADO.config.destino === 'real' ? 'alert' : 'lock')}${dest}</a>`);
 }
 
 // ── Vistas ─────────────────────────────────────────────────────────────────────
@@ -252,19 +249,27 @@ async function abrirLanzador(slug, { directo = false } = {}) {
   });
 }
 
-function perfilCard(p, st, fmap) {
+function perfilCard(p, st, fmap, i) {
   const inst = instalacionDe(st, p.slug);
-  return h`<div class="perfil" data-tipo="pack" data-slug="${p.slug}">
-    <a class="perfil-h" href="#/pack/${p.slug}">${tile(p)}<div><b>${p.titulo}</b><p>${p.descripcion}</p></div></a>
-    <div class="perfil-res">${resumenPack(p, fmap).join(' · ')}</div>
-    ${PREFS?.[p.slug]?.app ? h`<div class="perfil-pref">${icon(PREFS[p.slug].app.includes('terminal') ? 'terminal' : 'code')}${NOMBRE_APP[PREFS[p.slug].app]} · <span class="mono">${PREFS[p.slug].carpeta ? corta(PREFS[p.slug].carpeta) : 'carpeta del perfil'}</span></div>` : ''}
-    <div class="perfil-f">
-      ${inst ? h`<span class="estado ok">${icon('check')}Listo</span>` : h`<span class="estado">Se prepara al abrir</span>`}
-      <span class="spacer"></span>
-      <button class="btn sm ghost" data-action="config-lanzador" data-slug="${p.slug}" title="Elegir carpeta y programa">${icon('settings')}</button>
-      <button class="btn primary" data-action="abrir-perfil" data-slug="${p.slug}">${icon('play')}Abrir</button>
+  const hex = hexDe(p);
+  const n = (l, uno, muchos) => h`<span><b>${l.length}</b> ${l.length === 1 ? uno : muchos}</span>`;
+  const pref = PREFS?.[p.slug];
+  return h`<article class="perfil" data-slug="${p.slug}" style="--pc:${hex}">
+    ${raw(svgParcela(p.slug, hex))}
+    <div class="perfil-c">
+      <div class="perfil-k"><span class="num">Nº ${String(i + 1).padStart(2, '0')}</span><span aria-hidden="true">·</span><span>${p.alcance === 'global' ? 'global' : 'perfil aislado'}</span>${inst ? h`<span class="en-uso"><span class="dot" aria-hidden="true"></span>en uso</span>` : ''}</div>
+      <a class="perfil-h" href="#/pack/${p.slug}"><b>${p.titulo}</b><p>${p.descripcion}</p></a>
+      <div class="perfil-res">${n(p.componentes.skill, 'skill', 'skills')}${n(p.componentes.mcp, 'herram.', 'herram.')}${n(p.componentes.metodologia, 'método', 'métodos')}${n(p.componentes.conocimiento, 'nota', 'notas')}</div>
+      <div class="perfil-donde mono">${pref?.carpeta ? corta(pref.carpeta) : p.alcance === 'global' ? 'configuración global' : 'carpeta del perfil'}${pref?.app ? ` · ${NOMBRE_APP[pref.app]}` : ''}${p.fuentes.length ? ` · ${p.fuentes.map((f) => fmap.get(f)?.nombre ?? f).join(', ')}` : ''}</div>
+      <div class="perfil-f">
+        ${inst
+          ? h`<button class="btn perfil-go" data-action="abrir-perfil" data-slug="${p.slug}">${icon('play')}Abrir</button>`
+          : h`<button class="btn perfil-go linea" data-action="abrir-perfil" data-slug="${p.slug}">Preparar y abrir</button>`}
+        <span class="spacer"></span>
+        <button class="btn icono" data-action="config-lanzador" data-slug="${p.slug}" title="Elegir carpeta y programa" aria-label="Elegir carpeta y programa">${icon('settings')}</button>
+      </div>
     </div>
-  </div>`;
+  </article>`;
 }
 
 let PREFS = {};
@@ -276,17 +281,18 @@ async function viewHome() {
   return {
     html: h`
     <section class="hero"><div>
-      <h1>¿En qué vas a trabajar <span class="grad">hoy</span>?</h1>
+      <div class="hero-k">${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+      <h1>¿En qué vas a trabajar <em>hoy</em>?</h1>
       <p>Cada perfil prepara a tu IA para una tarea. Lo que hay en uno no aparece en los demás.</p>
     </div></section>
 
     ${st.borradores.length ? h`<a class="aviso" href="#/item/${st.borradores[0].id}">${icon('edit')}<span class="aviso-t">Claude te ha propuesto <b>${st.borradores.length} pieza(s) nueva(s)</b>. Revísalas para usarlas.</span>${icon('arrow')}</a>` : ''}
-    ${st.riesgo.alto ? h`<a class="aviso bad" href="#/seguridad">${icon('alert')}<span class="aviso-t"><b>${st.riesgo.alto} pieza(s) con riesgo alto</b> bloqueadas hasta que las revises.</span>${icon('arrow')}</a>` : ''}
+    ${seg() && st.riesgo.alto ? h`<a class="aviso bad" href="#/seguridad">${icon('alert')}<span class="aviso-t"><b>${st.riesgo.alto} pieza(s) con riesgo alto</b> bloqueadas hasta que las revises.</span>${icon('arrow')}</a>` : ''}
 
     <div class="perfiles" data-tour="perfiles">
-      ${perfiles.map((p) => perfilCard(p, st, fmap))}
-      <a class="perfil nuevo" href="#/nueva/pack" data-tour="nuevo-perfil">${icon('plus')}<b>Crear perfil</b><span>Junta lo que necesitas para otra tarea</span></a>
+      ${perfiles.map((p, i) => perfilCard(p, st, fmap, i))}
     </div>
+    <a class="perfil-nuevo" href="#/nueva/pack" data-tour="nuevo-perfil"><span class="mas" aria-hidden="true">${icon('plus')}</span><b>Crear perfil</b><span class="faint">Elige su color; su parcela se dibuja sola.</span><span class="muestras" aria-hidden="true">${Object.values(PALETA).map((c) => raw(`<i style="background:${c.hex}"></i>`))}</span></a>
 
     <details class="como">
       <summary>${icon('compass')}¿Cómo funciona?</summary>
@@ -317,14 +323,13 @@ function itemCard(it) {
   </a>`;
 }
 
-// Pestañas comunes de la Biblioteca: piezas, fuentes externas y mapa.
+// Pestañas comunes de la Biblioteca: piezas y fuentes externas.
 function tabsBiblioteca(activa) {
   const c = ESTADO?.porTipo ?? {};
   const tabs = [
     ...Object.entries(TIPOS).filter(([t]) => t !== 'pack').map(([t, m]) => [t, `#/biblioteca/${t}`, m.icon, m.many, c[t]]),
     ['plugins', '#/plugins', 'puzzle', 'Plugins'],
     ['fuentes', '#/fuentes', 'library', 'Tu Obsidian', ESTADO?.fuentes],
-    ['grafo', '#/grafo', 'graph', 'Mapa'],
   ];
   return h`<div class="seg tabs" data-tour="tabs">${tabs.map(([id, href, ic, label, n]) => h`<button data-tipo="${TIPOS[id] ? id : ''}" aria-pressed="${id === activa}" data-action="ir" data-href="${href}">${icon(ic)}${label}${n ? h`<small>${n}</small>` : ''}</button>`)}</div>`;
 }
@@ -344,10 +349,28 @@ const guardarPref = (k, v) => {
 };
 let AREAS_CACHE = null;
 
+// Perfiles que usan cada pieza (id → [{titulo, hex}]), para pintar sus puntos de color en la Biblioteca.
+let EN_PERFILES = new Map();
+function calcularEnPerfiles(packs) {
+  EN_PERFILES = new Map();
+  for (const p of packs.filter((x) => !x.tags.includes('demo'))) {
+    for (const [t, l] of Object.entries(p.componentes)) for (const slug of l) {
+      const id = `${t}/${slug}`;
+      if (!EN_PERFILES.has(id)) EN_PERFILES.set(id, []);
+      EN_PERFILES.get(id).push({ titulo: p.titulo, hex: hexDe(p) });
+    }
+  }
+}
+const puntosPerfiles = (id) => {
+  const l = EN_PERFILES.get(id) ?? [];
+  return l.length ? h`<span class="puntos" title="En ${l.map((x) => x.titulo).join(', ')}">${l.map((x) => raw(`<i style="background:${x.hex}"></i>`))}<span class="sr">En ${l.map((x) => x.titulo).join(', ')}</span></span>` : '';
+};
+
 function filaItem(it) {
+  const slug = /^[a-z0-9-]+$/.test(it.titulo);
   return h`<a class="fila" href="#/item/${it.id}" data-tipo="${it.tipo}">
-    ${tile(it)}<span class="fila-t">${it.titulo}</span><span class="fila-d">${it.descripcion}</span>
-    <span class="fila-f">${draftChip(it)}${riskChip(it.riesgo === 'ok' ? null : it.riesgo)}</span>
+    <span class="fila-t ${slug ? 'mono' : ''}">${it.titulo}</span><span class="fila-d">${it.descripcion}</span>
+    <span class="fila-f">${it.estado === 'borrador' ? h`<span class="borrador">borrador</span>` : ''}${riskChip(it.riesgo === 'ok' ? null : it.riesgo)}${puntosPerfiles(it.id)}</span>
   </a>`;
 }
 
@@ -371,13 +394,182 @@ function agrupar(items, areas) {
   return out;
 }
 
+// ── Selector de piezas de un perfil ───────────────────────────────────────────
+// Pestañas por tipo; dentro, las skills agrupadas por categoría › subgrupo (las demás en una lista).
+// Buscador, filtro por etiquetas y «Solo las elegidas». Los checkboxes se llaman pk-<tipo>, pk-fuente y pk-priv.
+const TIPOS_SEL = [['skill', 'skills'], ['mcp', 'mcps'], ['metodologia', 'metodologias'], ['conocimiento', 'conocimiento']];
+
+function selectorPiezas({ all, areas, fuentesL, sel = {}, excluir = null }) {
+  calcularEnPerfiles(all.filter((x) => x.tipo === 'pack' && x.id !== excluir));
+  const elegido = (t, slug) => (sel[t] ?? []).includes(slug);
+  const fila = (t, x) => h`<label class="sel-fila" data-texto="${`${x.titulo} ${x.slug} ${x.descripcion} ${x.tags.join(' ')}`.toLowerCase()}" data-tags="${x.tags.join(' ')}">
+      <input type="checkbox" name="pk-${t}" value="${x.slug}" ${raw(elegido(t, x.slug) ? 'checked' : '')}>
+      <span class="sel-t ${/^[a-z0-9-]+$/.test(x.titulo) ? 'mono' : ''}">${x.titulo}</span><span class="sel-d">${x.descripcion}</span>${puntosPerfiles(x.id)}
+    </label>`;
+  const todo = (nombre) => h`<input type="checkbox" class="sel-todo" aria-label="Elegir todo ${nombre}">`;
+  const grupo = (nombre, filas, sub = '') => h`<div class="sel-g" data-grupo>
+      <div class="sel-gh">${todo(nombre)}<b>${nombre}</b><span class="sel-n"></span></div>${sub}${filas}</div>`;
+  const panel = (t) => {
+    const its = all.filter((x) => x.tipo === t);
+    if (!its.length) return h`<p class="faint">No hay ${TIPOS[t].many.toLowerCase()} en la biblioteca.</p>`;
+    if (t !== 'skill' || its.length <= 12) return h`<div class="sel-g" data-grupo data-plano>${its.map((x) => fila(t, x))}</div>`;
+    return agrupar(its, areas).map((g) => {
+      const conElegidas = g.cats.some(([, l]) => l.some((x) => elegido(t, x.slug)));
+      return h`<details class="sel-area" data-grupo ${raw(conElegidas ? 'open' : '')}>
+        <summary>${todo(g.area.nombre)}<b>${g.area.nombre}</b><span class="sel-n"></span></summary>
+        ${g.cats.map(([c, l]) => (c && g.cats.length > 1 ? grupo(c, l.map((x) => fila(t, x))) : h`<div class="sel-g" data-grupo data-plano>${l.map((x) => fila(t, x))}</div>`))}
+      </details>`;
+    });
+  };
+  const etiquetas = (t) => {
+    const n = new Map();
+    for (const x of all.filter((y) => y.tipo === t)) for (const g of x.tags) n.set(g, (n.get(g) ?? 0) + 1);
+    const l = [...n].filter(([g, k]) => g !== 'importado' && k > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).slice(0, 14);
+    return l.length ? h`<div class="sel-tags" role="group" aria-label="Filtrar por etiqueta">${l.map(([g, k]) => h`<button type="button" class="sel-tag" data-tag="${g}" aria-pressed="false">#${g} <small>${k}</small></button>`)}</div>` : '';
+  };
+  const fuentesP = fuentesL.length
+    ? h`<div class="sel-g" data-grupo data-plano>${fuentesL.map((f) => h`<label class="sel-fila" data-texto="${f.nombre.toLowerCase()}" data-tags="">
+        <input type="checkbox" name="pk-fuente" value="${f.id}" ${raw((sel.fuentes ?? []).includes(f.id) ? 'checked' : '')}>
+        <span class="sel-t">${f.nombre}</span><span class="sel-d">${f.total} notas, en solo lectura</span>
+        ${f.privadas.length ? h`<span class="sel-priv"><input type="checkbox" name="pk-priv" value="${f.id}" aria-label="Incluir también las carpetas privadas de ${f.nombre}" ${raw((sel.privado ?? []).includes(f.id) ? 'checked' : '')}>${icon('lock')}también las privadas</span>` : ''}
+      </label>`)}</div>`
+    : h`<p class="faint">Ninguna conectada. <a class="enlace" href="#/fuentes">Conectar tu Obsidian</a></p>`;
+  const pest = [...TIPOS_SEL.map(([t]) => [t, TIPOS[t].many]), ['fuente', 'Fuentes']];
+  return h`<div class="sel">
+    <div class="sel-top">
+      <label class="buscar sel-buscar">${icon('search')}<input type="search" class="sel-q" placeholder="Buscar por nombre, descripción o etiqueta…" autocomplete="off"></label>
+      <label class="sel-solo"><input type="checkbox" class="sel-solo-c"> Solo las elegidas</label>
+      <span class="sel-total"></span>
+    </div>
+    <div class="seg tabs sel-tabs" role="tablist">${pest.map(([t, n], i) => h`<button type="button" role="tab" data-pest="${t}" aria-pressed="${i === 0}">${n} <small data-cuenta="${t}"></small></button>`)}</div>
+    ${pest.map(([t], i) => h`<div class="sel-pane" data-pane="${t}" ${raw(i ? 'hidden' : '')}>${t === 'fuente' ? fuentesP : h`${etiquetas(t)}${panel(t)}`}<p class="faint sel-vacio" hidden>Nada coincide.</p></div>`)}
+  </div>`;
+}
+
+function montarSelector(raiz) {
+  const sel = $('.sel', raiz);
+  if (!sel) return;
+  const q = $('.sel-q', sel);
+  const solo = $('.sel-solo-c', sel);
+  const filas = (c) => $$('.sel-fila', c);
+  const marca = (f) => f.querySelector('input[name^="pk-"]:not([name="pk-priv"])');
+  const tagsActivas = (pane) => $$('.sel-tag[aria-pressed="true"]', pane).map((b) => b.dataset.tag);
+  const contar = () => {
+    let total = 0;
+    for (const pane of $$('.sel-pane', sel)) {
+      const n = filas(pane).filter((f) => marca(f).checked).length;
+      total += n;
+      $(`[data-cuenta="${pane.dataset.pane}"]`, sel).textContent = `${n}/${filas(pane).length}`;
+    }
+    $('.sel-total', sel).textContent = `${total} ${total === 1 ? 'elegida' : 'elegidas'}`;
+    for (const g of $$('[data-grupo]', sel)) {
+      const fs_ = filas(g).filter((f) => !f.hidden);
+      const n = fs_.filter((f) => marca(f).checked).length;
+      const t = g.querySelector(':scope > .sel-gh .sel-todo, :scope > summary .sel-todo');
+      if (t) {
+        t.checked = fs_.length > 0 && n === fs_.length;
+        t.indeterminate = n > 0 && n < fs_.length;
+      }
+      const etq = g.querySelector(':scope > .sel-gh .sel-n, :scope > summary .sel-n');
+      if (etq) etq.textContent = n ? `${n} de ${filas(g).length}` : `${filas(g).length}`;
+    }
+    for (const f of $$('.sel-priv input', sel)) f.disabled = !marca(f.closest('.sel-fila')).checked;
+  };
+  const filtrar = () => {
+    const txt = q.value.trim().toLowerCase();
+    for (const pane of $$('.sel-pane', sel)) {
+      const tags = tagsActivas(pane);
+      let visibles = 0;
+      for (const f of filas(pane)) {
+        const ok = (!txt || f.dataset.texto.includes(txt)) && (!tags.length || tags.every((t) => f.dataset.tags.split(' ').includes(t))) && (!solo.checked || marca(f).checked);
+        f.hidden = !ok;
+        visibles += ok;
+      }
+      for (const g of $$('[data-grupo]', pane)) g.hidden = !filas(g).some((f) => !f.hidden);
+      // Al buscar o filtrar se abren las categorías con resultados.
+      if (txt || tags.length || solo.checked) for (const d of $$('details.sel-area', pane)) d.open = !d.hidden;
+      $('.sel-vacio', pane).hidden = visibles > 0 || !filas(pane).length;
+    }
+    contar();
+  };
+  sel.addEventListener('click', (ev) => {
+    const p = ev.target.closest('[data-pest]');
+    if (p) {
+      for (const b of $$('[data-pest]', sel)) b.setAttribute('aria-pressed', String(b === p));
+      for (const pane of $$('.sel-pane', sel)) pane.hidden = pane.dataset.pane !== p.dataset.pest;
+      return;
+    }
+    const tg = ev.target.closest('.sel-tag');
+    if (tg) {
+      tg.setAttribute('aria-pressed', String(tg.getAttribute('aria-pressed') !== 'true'));
+      filtrar();
+    }
+  });
+  sel.addEventListener('change', (ev) => {
+    const t = ev.target;
+    if (t.classList.contains('sel-todo')) {
+      const g = t.closest('[data-grupo]');
+      for (const f of filas(g).filter((x) => !x.hidden)) marca(f).checked = t.checked;
+    }
+    if (t === solo) return filtrar();
+    contar();
+  });
+  // Un clic en la casilla de «todo» de una categoría no debe abrirla ni cerrarla.
+  for (const c of $$('summary .sel-todo', sel)) c.addEventListener('click', (ev) => ev.stopPropagation());
+  q.addEventListener('input', filtrar);
+  filtrar();
+}
+
+const leerSelector = (fd) => ({
+  skills: fd.getAll('pk-skill'),
+  mcps: fd.getAll('pk-mcp'),
+  metodologias: fd.getAll('pk-metodologia'),
+  conocimiento: fd.getAll('pk-conocimiento'),
+  fuentes: fd.getAll('pk-fuente'),
+  acceso_privado: fd.getAll('pk-priv'),
+});
+
+async function viewPiezas([slug]) {
+  const [all, cats, fuentesL] = await Promise.all([api('/items'), AREAS_CACHE ?? api('/categorias'), api('/fuentes')]);
+  AREAS_CACHE = cats;
+  const p = all.find((x) => x.id === `pack/${slug}`);
+  if (!p) return { html: h`<div class="panel empty">No existe ese perfil.</div>` };
+  const sel = { ...p.componentes, fuentes: p.fuentes, privado: p.accesoPrivado };
+  return {
+    html: h`
+    <a class="volver" href="#/pack/${slug}">${icon('arrow')}${p.titulo}</a>
+    <section class="hero"><div><h1>Qué sabrá tu IA</h1><p>Elige lo que lleva <b>${p.titulo}</b>. Los puntos de color indican en qué otros perfiles está ya cada pieza.</p></div></section>
+    <form id="piezas">
+      ${selectorPiezas({ all, areas: cats.areas, fuentesL, sel, excluir: p.id })}
+      <div class="sel-barra"><span class="faint">Los cambios se aplican la próxima vez que abras o prepares el perfil.</span><span class="spacer"></span><a class="btn ghost" href="#/pack/${slug}">Cancelar</a><button class="btn primary">${icon('check')}Guardar</button></div>
+    </form>`,
+    mount() {
+      const f = $('#piezas');
+      montarSelector(f);
+      f.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        try {
+          await api(`/packs/${slug}/piezas`, { method: 'PUT', body: leerSelector(new FormData(f)) });
+          const S = PACK_STATE.get(slug);
+          if (S) S.plan = null;
+          toast('Guardado');
+          location.hash = `#/pack/${slug}`;
+        } catch (e) {
+          toast(e.message, 'bad');
+        }
+      });
+    },
+  };
+}
+
 async function viewLibrary([tipo = 'skill']) {
   if (!TIPOS[tipo]) tipo = 'skill';
   const qs = new URLSearchParams(location.hash.split('?')[1] ?? '');
   const q = qs.get('q') ?? '';
   const areaSel = qs.get('area') ?? '';
-  const [items, cat] = await Promise.all([api(`/items?tipo=${tipo}${q ? `&q=${encodeURIComponent(q)}` : ''}`), AREAS_CACHE ?? api('/categorias')]);
+  const [items, cat, packsL] = await Promise.all([api(`/items?tipo=${tipo}${q ? `&q=${encodeURIComponent(q)}` : ''}`), AREAS_CACHE ?? api('/categorias'), api('/items?tipo=pack')]);
   AREAS_CACHE = cat;
+  calcularEnPerfiles(packsL);
   const agrupado = tipo === 'skill';
   const vista = pref(`vista-${tipo}`, agrupado ? 'lista' : 'tarjetas');
   const url = (cambios) => {
@@ -387,7 +579,7 @@ async function viewLibrary([tipo = 'skill']) {
   };
   const pintar = (l) => (vista === 'lista' ? h`<div class="filas">${l.map(filaItem)}</div>` : h`<div class="grid">${l.map(itemCard)}</div>`);
   let cuerpo;
-  if (!items.length) cuerpo = h`<div class="panel empty">${q ? 'Nada coincide con la búsqueda.' : raw(out(h`Nada por aquí todavía. <a class="grad" href="#/nueva/${tipo}">Crea la primera</a> o pídesela al asistente.`))}</div>`;
+  if (!items.length) cuerpo = h`<div class="panel empty">${q ? 'Nada coincide con la búsqueda.' : raw(out(h`Nada por aquí todavía. <a class="enlace" href="#/nueva/${tipo}">Crea la primera</a> o impórtala de tus IAs.`))}</div>`;
   else if (!agrupado) cuerpo = pintar(items);
   else {
     const grupos = agrupar(items, cat.areas);
@@ -414,6 +606,7 @@ async function viewLibrary([tipo = 'skill']) {
       </div>
     </section>
     ${tabsBiblioteca(tipo)}
+    ${EN_PERFILES.size ? h`<div class="leyenda"><span class="mono faint">en perfiles</span>${[...new Map([...EN_PERFILES.values()].flat().map((x) => [x.titulo, x])).values()].map((x) => h`<span><i style="background:${raw(x.hex)}"></i>${x.titulo}</span>`)}</div>` : ''}
     ${cuerpo}`,
     mount() {
       const inp = $('#lib-q');
@@ -465,7 +658,12 @@ async function viewItem([tipo, slug]) {
     <div class="detail">
       <article class="panel md" data-tipo="${it.tipo}">${raw(renderMarkdown(it.cuerpo, resolver))}</article>
       <aside class="panel">
-        <div class="aside-box">
+        ${props.length ? h`<div class="aside-box"><h3>Propiedades</h3><dl class="props">${props.map(([k, v]) => h`<dt>${k}</dt><dd>${typeof v === 'object' ? JSON.stringify(v) : String(v)}</dd>`)}</dl></div>` : ''}
+        <div class="aside-box"><h3>Enlaza a</h3><div class="links">${it.salientes.length ? it.salientes.map((l) => h`<a href="#/item/${l.id}" data-tipo="${l.tipo}"><span class="dot"></span>${l.titulo}</a>`) : h`<span class="faint">—</span>`}</div>
+          ${it.rotos.length ? h`<p class="faint" style="font-size:12px;margin:8px 0 0">Enlaces sin nota: ${it.rotos.join(', ')}</p>` : ''}</div>
+        <div class="aside-box"><h3>Mencionado en</h3><div class="links">${it.backlinksRef.length ? it.backlinksRef.map((l) => h`<a href="#/item/${l.id}" data-tipo="${l.tipo}"><span class="dot"></span>${l.titulo}</a>`) : h`<span class="faint">—</span>`}</div></div>
+        <div class="aside-box"><h3>Fichero</h3><div class="mono faint">vault/${it.ruta}</div>${it.ficheros.length ? h`<div class="mono faint" style="margin-top:6px">+ ${it.ficheros.join(', ')}</div>` : ''}</div>
+        ${seg() ? h`<div class="aside-box">
           <h3>Seguridad</h3>
           ${it.scan.caducado ? h`<div class="alert alert-warn" style="margin-bottom:8px">${icon('alert')}<div>La pieza cambió desde que aceptaste sus hallazgos: vuelve a revisarla.</div></div>` : ''}
           ${it.scan.hallazgos.length ? it.scan.hallazgos.map((f) => h`<div class="finding ${f.aceptado ? 'aceptado' : ''}"><span class="tag risk risk-${f.aceptado ? 'ok' : f.nivel}" style="align-self:flex-start">${f.aceptado ? 'aceptado' : f.nivel}</span><div>${f.msg}<div class="where">${f.regla} · ${f.origen}${f.linea ? `:${f.linea}` : ''}</div>${f.aceptado ? h`<div class="where">✓ ${f.motivo}</div>` : ''}</div></div>`) : h`<div class="row" style="color:var(--ok)">${icon('check')} Sin hallazgos automáticos</div>`}
@@ -474,12 +672,7 @@ async function viewItem([tipo, slug]) {
             ${it.scan.hallazgos.some((f) => !f.aceptado) ? h`<button class="btn sm ghost" data-action="triaje" data-id="${it.id}">${icon('check')}Es falso positivo</button>` : ''}
             ${it.scan.aceptados ? h`<button class="btn sm ghost" data-action="revocar-triaje" data-id="${it.id}">${icon('undo')}Revocar aceptación</button>` : ''}
           </div>
-        </div>
-        ${props.length ? h`<div class="aside-box"><h3>Propiedades</h3><dl class="props">${props.map(([k, v]) => h`<dt>${k}</dt><dd>${typeof v === 'object' ? JSON.stringify(v) : String(v)}</dd>`)}</dl></div>` : ''}
-        <div class="aside-box"><h3>Enlaza a</h3><div class="links">${it.salientes.length ? it.salientes.map((l) => h`<a href="#/item/${l.id}" data-tipo="${l.tipo}"><span class="dot"></span>${l.titulo}</a>`) : h`<span class="faint">—</span>`}</div>
-          ${it.rotos.length ? h`<p class="faint" style="font-size:12px;margin:8px 0 0">Enlaces sin nota: ${it.rotos.join(', ')}</p>` : ''}</div>
-        <div class="aside-box"><h3>Mencionado en</h3><div class="links">${it.backlinksRef.length ? it.backlinksRef.map((l) => h`<a href="#/item/${l.id}" data-tipo="${l.tipo}"><span class="dot"></span>${l.titulo}</a>`) : h`<span class="faint">—</span>`}</div></div>
-        <div class="aside-box"><h3>Fichero</h3><div class="mono faint">vault/${it.ruta}</div>${it.ficheros.length ? h`<div class="mono faint" style="margin-top:6px">+ ${it.ficheros.join(', ')}</div>` : ''}</div>
+        </div>` : ''}
       </aside>
     </div>`,
   };
@@ -570,14 +763,14 @@ async function viewPack([slug]) {
     <a class="volver" href="#/">${icon('arrow')}Mis perfiles</a>
     <div class="detail-h" data-tipo="pack">${tile(p)}
       <div style="flex:1"><h1>${p.titulo}</h1><p>${p.descripcion}</p></div>
-      <a class="btn sm ghost" href="#/item/pack/${slug}/editar">${icon('edit')}Editar</a>
+      <div class="row" style="gap:4px"><a class="btn sm ghost" href="#/item/pack/${slug}/editar">${icon('edit')}Editar</a><button class="btn sm ghost" data-action="borrar-perfil" data-slug="${slug}" data-titulo="${p.titulo}" data-instalado="${instal.length}">${icon('x')}Borrar</button></div>
     </div>
 
     <div class="pasos">
       <section class="paso" data-tour="componentes">
         <span class="paso-n">1</span>
         <div class="paso-c"><h3>Qué sabrá tu IA</h3>
-          <p class="faint">Solo esto. Pulsa cada grupo para ver el detalle.</p>
+          <div class="row paso-sub"><p class="faint">Solo esto. Pulsa cada grupo para ver el detalle.</p><span class="spacer"></span><a class="btn sm" href="#/pack/${slug}/piezas">${icon('edit')}Elegir qué lleva</a></div>
           <div class="cats">${['skill', 'mcp', 'metodologia', 'conocimiento'].map(cat)}${fuenteCat}${plugCat}</div>
         </div>
       </section>
@@ -586,7 +779,7 @@ async function viewPack([slug]) {
         <span class="paso-n">2</span>
         <div class="paso-c"><h3>Con qué IA</h3>
           <div class="row">${visibles.map((d) => h`<label class="pill"><input type="checkbox" name="dest" value="${d.id}" ${raw(S.sel.has(d.id) ? 'checked' : '')}>${d.nombre}${det.get(d.id)?.instalado ? '' : h`<small>no detectada</small>`}</label>`)}</div>
-          <p class="faint" style="margin:10px 0 0">${S.alcance === 'perfil' ? raw(out(h`${icon('folder')} En su propia carpeta: <span class="mono">${perfil?.carpeta}</span>`)) : raw(out(h`${icon('globe')} Global: la IA lo verá en cualquier carpeta.`))}</p>
+          <p class="faint" style="margin:10px 0 0">${S.alcance === 'perfil' ? raw(out(h`${icon('folder')} En su propia carpeta: <span class="mono">${corta(perfil?.carpeta)}</span>`)) : raw(out(h`${icon('globe')} Global: la IA lo verá en cualquier carpeta.`))}</p>
           <details class="avanzado" ${raw(S.alcance === 'global' ? 'open' : '')}><summary>Opciones avanzadas</summary>
             <div class="seg" role="group" aria-label="Alcance" data-tour="alcance">
               <button data-action="alcance" data-slug="${slug}" data-v="perfil" aria-pressed="${S.alcance === 'perfil'}">${icon('folder')}Carpeta propia (recomendado)</button>
@@ -716,7 +909,7 @@ function pintarPlan(slug, plan, contenedor = '#plan') {
     return;
   }
 
-  const seguridad = plan.bloqueado
+  const seguridad = !seg() ? '' : plan.bloqueado
     ? h`<div class="alert alert-bad">${icon('alert')}<div><b>Bloqueado por seguridad.</b> Estas piezas tienen algo sospechoso; ábrelas y, si es un falso positivo, márcalo en su ficha.<ul>${plan.seguridad.filter((s) => s.nivel === 'alto').map((s) => h`<li><a class="wikilink" href="#/item/${s.id}">${s.titulo}</a></li>`)}</ul></div></div>`
     : malos.length
       ? h`<details class="alert alert-warn"><summary>${icon('shield')}<b>${malos.length} pieza(s) para revisar</b> (no bloquean)</summary><ul>${malos.map((s) => h`<li><a class="wikilink" href="#/item/${s.id}">${s.titulo}</a>: ${s.hallazgos.filter((x) => !x.aceptado).map((x) => x.msg).join(' ')}</li>`)}</ul></details>`
@@ -740,36 +933,6 @@ function pintarPlan(slug, plan, contenedor = '#plan') {
   $(contenedor).innerHTML = out(h`<div class="stack">${cuerpo}${seguridad}${nCambios ? detalles : ''}</div>`);
 }
 
-async function viewGraph() {
-  const g = await api('/grafo');
-  const css = getComputedStyle(document.documentElement);
-  const colores = Object.fromEntries(Object.keys(TIPOS).map((t) => [t, css.getPropertyValue(`--c-${t}`).trim()]));
-  const activos = new Set(Object.keys(TIPOS));
-  let ctl;
-  return {
-    html: h`
-    <section class="hero"><div><h1>Biblioteca</h1><p>Cada punto es una pieza; cada línea, un enlace entre ellas. Haz clic para abrir.</p></div></section>
-    ${tabsBiblioteca('grafo')}
-    <div class="panel graph-wrap">
-      <canvas id="g"></canvas>
-      <div class="legend">${Object.entries(TIPOS).map(([t, m]) => h`<button class="chip" data-tipo="${t}" aria-pressed="true" data-leg="${t}">${icon(m.icon)}${m.many}</button>`)}</div>
-      <div class="graph-hint">rueda: zoom · arrastrar: mover</div>
-    </div>`,
-    mount() {
-      ctl = mountGraph($('#g'), g, { colores, onOpen: (id) => (location.hash = `#/item/${id}`), filtro: (n) => activos.has(n.tipo) });
-      $$('[data-leg]').forEach((b) => b.addEventListener('click', () => {
-        const t = b.dataset.leg;
-        activos.has(t) ? activos.delete(t) : activos.add(t);
-        b.setAttribute('aria-pressed', activos.has(t));
-        ctl.refresh();
-      }));
-    },
-    unmount() {
-      ctl?.destroy();
-    },
-  };
-}
-
 async function viewSecurity() {
   const scans = await api('/seguridad');
   const orden = { alto: 0, medio: 1, bajo: 2, ok: 3 };
@@ -790,66 +953,10 @@ async function viewSecurity() {
   };
 }
 
-const ESTADO_ICON = { creada: 'clock', enviada: 'send', recibida: 'bot', esperando: 'alert', hecha: 'check', error: 'x' };
-const ESTADO_TXT = { creada: 'En cola', enviada: 'Enviada a Claude', recibida: 'Claude está en ello', esperando: 'Claude pregunta', hecha: 'Hecha', error: 'Error' };
-
-async function viewAssistant() {
-  let timer;
-  const pintar = async () => {
-    const c = await api('/canal');
-    const box = $('#canal-hist');
-    if (!box) return;
-    $('#canal-estado').innerHTML = out(h`<span class="status ${c.conectado ? (c.canal ? 'on' : 'half') : ''}"><span class="dot"></span>${c.conectado ? (c.canal ? 'Sesión de Claude conectada por el canal' : 'MCP de Collie activo, pero Claude se arrancó sin el canal') : 'Ninguna sesión de Claude conectada'}</span>${(c.sesiones ?? []).map((x) => h` <span class="tag">${icon(x.perfil ? 'folder' : 'globe')}${x.perfil ? `perfil ${x.perfil}` : 'general'}${x.canal ? '' : ' · sin canal'}</span>`)}`);
-    box.innerHTML = out(c.historial.length ? c.historial.map((o) => {
-      const msgs = o.eventos.filter((e) => e.mensaje);
-      return h`<div class="tl-item" data-estado="${o.estado}">
-        <span class="tl-ico">${icon(ESTADO_ICON[o.estado] ?? 'clock')}</span>
-        <div><div class="row"><b>${o.etiqueta}</b><span class="tag">${ESTADO_TXT[o.estado] ?? o.estado}</span>${o.perfil ? h`<span class="tag">${icon('folder')}${o.perfil}</span>` : ''}<span class="spacer"></span><span class="tl-meta">${fecha(o.creada)}</span></div>
-        <div class="tl-meta">${o.resumen}</div>
-        ${msgs.map((e) => h`<div class="tl-msg">${e.mensaje}</div>`)}</div></div>`;
-    }) : h`<div class="empty">Aún no has pedido nada. Prueba con una de las acciones rápidas.</div>`);
-  };
-  const [c, packsA] = await Promise.all([api('/canal'), api('/items?tipo=pack')]);
-  return {
-    html: h`
-    <section class="hero"><div><h1>Asistente <span class="grad">Claude</span></h1><p>Pide cosas desde aquí y las hace tu sesión de Claude Code en la terminal, con acceso a la bóveda. Lo que cree llega como <b>borrador</b> para que lo apruebes.</p></div><div id="canal-estado"></div></section>
-    <div class="two">
-      <div class="stack">
-        <div class="panel pad stack" data-tour="acciones">
-          <div class="row"><b>${icon('sparkles')} Acciones rápidas</b><span class="spacer"></span>
-            <label class="row faint" style="font-size:13px">Enviar a <select class="input" id="a-perfil" style="width:auto;padding:5px 8px"><option value="">cualquier sesión</option>${packsA.map((p) => h`<option value="${p.slug}">perfil «${p.titulo}»</option>`)}</select></label></div>
-          <label class="field"><span>Crea una skill que…</span><textarea class="input" id="a-skill" placeholder="…prepare el acta de una reunión a partir de mis notas, con decisiones y responsables" style="min-height:80px"></textarea></label>
-          <div class="row"><button class="btn primary sm" data-action="orden" data-tipo="crear-skill" data-src="a-skill" data-arg="descripcion">${icon('send')}Pedir skill</button></div>
-          <label class="field"><span>Documenta mi forma de trabajar…</span><textarea class="input" id="a-met" placeholder="…cuando preparo una propuesta comercial primero reviso el histórico del cliente, luego…" style="min-height:80px"></textarea></label>
-          <div class="row"><button class="btn primary sm" data-action="orden" data-tipo="crear-metodologia" data-src="a-met" data-arg="descripcion">${icon('send')}Pedir metodología</button></div>
-          <label class="field"><span>Mensaje libre</span><textarea class="input" id="a-libre" placeholder="Cualquier otra cosa sobre la bóveda" style="min-height:70px"></textarea><small>Se te enseña antes de enviarlo.</small></label>
-          <div class="row"><button class="btn sm" data-action="orden" data-tipo="prompt" data-src="a-libre" data-arg="texto">${icon('send')}Enviar</button></div>
-        </div>
-        <div class="panel pad stack" data-tour="conectar-claude">
-          <b>${icon('terminal')} Conectar Claude Code</b>
-          <ol class="steps">
-            <li><div>Registra el servidor MCP de Collie (una vez). En la terminal:<pre class="snippet">claude mcp add collie -s user -- node ${c.mcpJson.mcpServers.collie.args[0]}</pre></div></li>
-            <li><div>Arranca Claude con el canal activado:<pre class="snippet">${c.comando}</pre><span class="faint" style="font-size:12px">Los canales son una función en vista previa de Claude Code; sin el canal, Collie sigue funcionando como conector MCP normal.</span></div></li>
-            <li><div>Cuando el indicador se ponga verde, lo que pidas aquí llegará a esa sesión.</div></li>
-          </ol>
-          <button class="btn sm" data-action="copiar" data-text="${c.comando}">${icon('copy')}Copiar comando</button>
-        </div>
-      </div>
-      <div class="panel" style="align-self:start"><div class="dest-h">${icon('clock')}Peticiones</div><div class="timeline" id="canal-hist"><div class="skeleton" style="margin:16px"></div></div></div>
-    </div>`,
-    mount() {
-      pintar();
-      timer = setInterval(pintar, 2000);
-    },
-    unmount() {
-      clearInterval(timer);
-    },
-  };
-}
-
 async function viewNew([tipo = 'skill']) {
   if (!TIPOS[tipo]) tipo = 'skill';
-  const [all, fuentesL] = await Promise.all([api('/items'), api('/fuentes')]);
+  const [all, fuentesL, cats] = await Promise.all([api('/items'), api('/fuentes'), AREAS_CACHE ?? api('/categorias')]);
+  AREAS_CACHE = cats;
   CACHE_ITEMS = all;
   const opciones = (t) => all.filter((x) => x.tipo === t);
   return {
@@ -866,21 +973,27 @@ async function viewNew([tipo = 'skill']) {
           <label class="field"><span>Comando / URL</span><input class="input mono" name="command" placeholder="npx  ó  https://…"></label>
           <label class="field"><span>Argumentos</span><input class="input mono" name="args" placeholder="-y @paquete/servidor@1.2.3"><small>Separados por espacios. Fija la versión (@1.2.3) para evitar sorpresas.</small></label>
           <label class="field"><span>Variables secretas (solo nombres)</span><input class="input mono" name="variables" placeholder="API_TOKEN"><small>Los valores se guardan en Ajustes → Credenciales, nunca en la bóveda.</small></label>` : ''}
-        ${tipo === 'pack' ? ['skill', 'mcp', 'metodologia', 'conocimiento'].map((t) => h`
-          <div class="field"><span>${TIPOS[t].many}</span><div class="row" style="gap:6px">${opciones(t).map((x) => h`<label class="chip" data-tipo="${t}"><input type="checkbox" name="pk-${t}" value="${x.slug}"> ${x.titulo}</label>`)}</div></div>`) : ''}
+        ${tipo === 'pack' ? h`<div class="field"><span>Color</span><div class="row colores">${Object.entries(PALETA).map(([k, c], i) => h`<label class="color" style="--pc:${raw(c.hex)}" title="${c.nombre}"><input type="radio" name="color" value="${k}" ${raw(i === 0 ? 'checked' : '')}><i aria-hidden="true"></i><span class="sr">${c.nombre}</span></label>`)}</div><small>Distingue el perfil en todas partes. Su parcela (el dibujo de fondo) se genera sola.</small></div>` : ''}
         ${tipo === 'pack' ? h`
-          <div class="field"><span>Fuentes (solo lectura)</span><div class="row" style="gap:6px">${fuentesL.length ? fuentesL.map((f) => h`<label class="chip" data-tipo="conocimiento"><input type="checkbox" name="pk-fuente" value="${f.id}"> ${f.nombre}</label>${f.privadas.length ? h`<label class="chip"><input type="checkbox" name="pk-priv" value="${f.id}"> ${icon('lock')}+ privadas de ${f.nombre}</label>` : ''}`) : h`<span class="faint">Ninguna conectada (<a class="grad" href="#/fuentes">conectar</a>)</span>`}</div></div>
           <label class="field"><span>¿Dónde se instala?</span><select class="input" name="alcance"><option value="perfil">Perfil aislado: su propia carpeta de trabajo (recomendado)</option><option value="global">Global: en todas partes</option></select></label>
           <label class="field"><span>Carpeta del perfil</span><input class="input mono" name="carpeta" placeholder="~/perfiles-ia/<nombre>"><small>Opcional. Abre tu IA en esta carpeta para trabajar con este perfil.</small></label>` : ''}
-        <div class="row"><span class="spacer"></span><button class="btn primary">${icon('check')}Crear</button></div>
+        ${tipo === 'pack' ? '' : h`<div class="row"><span class="spacer"></span><button class="btn primary">${icon('check')}Crear</button></div>`}
       </div>
       <div class="stack">
         <label class="field"><span>Contenido (Markdown)</span><textarea class="input code" name="cuerpo" style="min-height:300px" placeholder="# Pasos\n1. …\n\nRelacionado: [[metodologia-trabajo-con-ia]]"></textarea></label>
         <div class="panel md" id="nprev" style="min-height:120px"><span class="faint">Vista previa</span></div>
       </div>
+      ${tipo === 'pack' ? h`<div class="sel-campo"><h2>Qué sabrá tu IA</h2><p class="faint">Elige sus piezas. Puedes cambiarlo cuando quieras desde el perfil.</p>
+        ${selectorPiezas({ all, areas: cats.areas, fuentesL })}
+        <div class="sel-barra"><span class="spacer"></span><button class="btn primary">${icon('check')}Crear perfil</button></div></div>` : ''}
     </form>`,
     mount() {
       const f = $('#nf');
+      montarSelector(f);
+      // Enter en un campo no crea la pieza a medias: solo se crea con el botón.
+      f.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' && ev.target.matches('input:not([type="checkbox"]):not([type="radio"]), select')) ev.preventDefault();
+      });
       f.cuerpo.addEventListener('input', () => ($('#nprev').innerHTML = renderMarkdown(f.cuerpo.value, resolver) || '<span class="faint">Vista previa</span>'));
       f.addEventListener('submit', async (ev) => {
         ev.preventDefault();
@@ -897,14 +1010,10 @@ async function viewNew([tipo = 'skill']) {
           if (v.length) campos.variables = v;
         }
         if (tipo === 'pack') {
-          campos.skills = fd.getAll('pk-skill');
-          campos.mcps = fd.getAll('pk-mcp');
-          campos.metodologias = fd.getAll('pk-metodologia');
-          campos.conocimiento = fd.getAll('pk-conocimiento');
+          Object.assign(campos, leerSelector(fd));
           campos.destinos = ['claude-code'];
-          campos.fuentes = fd.getAll('pk-fuente');
-          campos.acceso_privado = fd.getAll('pk-priv');
           campos.alcance = fd.get('alcance');
+          if (PALETA[fd.get('color')]) campos.color = fd.get('color');
           if (fd.get('carpeta')) campos.carpeta = fd.get('carpeta');
         }
         try {
@@ -920,7 +1029,7 @@ async function viewNew([tipo = 'skill']) {
 }
 
 async function viewSettings() {
-  const [st, secretos, conectar] = await Promise.all([cargarEstado(), api('/secretos'), api('/conectar')]);
+  const [st, secretos, conectar, canal] = await Promise.all([cargarEstado(), api('/secretos'), api('/conectar'), api('/canal')]);
   return {
     html: h`
     <section class="hero"><div><h1>Ajustes</h1></div></section>
@@ -936,6 +1045,15 @@ async function viewSettings() {
         <div class="row">${secretos.length ? secretos.map((s) => h`<span class="tag mono">${icon('lock')}${s}</span>`) : h`<span class="faint">Ninguna guardada</span>`}</div>
         <form id="sf" class="row"><input class="input mono" name="nombre" placeholder="GITHUB_TOKEN" style="flex:1;min-width:140px"><input class="input" name="valor" type="password" placeholder="valor (vacío = borrar)" style="flex:1;min-width:140px" autocomplete="off"><button class="btn">Guardar</button></form>
       </div>
+      <div class="panel pad stack" id="conectar-claude" style="grid-column:1/-1">
+        <div class="row"><b>${icon('terminal')} Conectar Claude Code</b><span class="spacer"></span><span class="status ${canal.conectado ? (canal.canal ? 'on' : 'half') : ''}"><span class="dot"></span>${canal.conectado ? (canal.canal ? 'Conectado' : 'Conectado sin canal') : 'Sin conectar'}</span></div>
+        <p class="muted" style="margin:0;font-size:13.5px">Una sola vez. Con la conexión, «Mejorar con Claude» y las propuestas de piezas nuevas llegan a tu sesión de la terminal, y lo que cree vuelve como borrador.</p>
+        <ol class="steps">
+          <li><div>Registra Collie como servidor MCP:<pre class="snippet">claude mcp add collie -s user -- node ${canal.mcpJson.mcpServers.collie.args[0]}</pre></div></li>
+          <li><div>Arranca Claude con el canal de Collie:<pre class="snippet">${canal.comando}</pre><span class="faint" style="font-size:12.5px">Los canales están en vista previa. Sin el canal, Collie sigue funcionando como conector MCP normal.</span></div></li>
+        </ol>
+        <div class="row"><button class="btn sm" data-action="copiar" data-text="${canal.comando}">${icon('copy')}Copiar comando</button></div>
+      </div>
       <div class="panel pad stack" data-tour="otros-modelos" style="grid-column:1/-1">
         <b>${icon('plug')} Conectar otros modelos</b>
         <p class="muted" style="margin:0;font-size:13.5px">Cualquier app que entienda MCP (LM Studio, Open WebUI, VS Code, Windsurf…) puede consultar Collie pegando esto en su configuración de servidores MCP. Con <span class="mono">COLLIE_PERFIL</span> solo verá lo de ese pack.</p>
@@ -950,6 +1068,10 @@ async function viewSettings() {
         <b>${icon('book')} Bóveda</b>
         <div class="mono">${st.boveda}</div>
         <p class="muted" style="margin:0;font-size:13.5px">Es una carpeta normal de Markdown: ábrela como vault en Obsidian para editar con su editor, grafo y plugins. Collie y Obsidian pueden usarla a la vez.</p>
+      </div>
+      <div class="panel pad stack" style="grid-column:1/-1">
+        <b>${icon('shield')} Revisión de seguridad <span class="faint" style="font-weight:400">(opcional)</span></b>
+        <label class="toggle"><input type="checkbox" id="seg-toggle" ${raw(st.config.seguridad ? 'checked' : '')}><div><div class="t">Revisar las piezas antes de instalarlas</div><div class="s">Busca instrucciones ocultas, comandos peligrosos y dependencias sin fijar, y bloquea lo de riesgo alto. Añade la sección «Seguridad» al menú.</div></div></label>
       </div>
     </div>`,
     mount() {
@@ -969,6 +1091,16 @@ async function viewSettings() {
           route(true);
         }
       }));
+      $('#seg-toggle').addEventListener('change', async (ev) => {
+        try {
+          await api('/config', { method: 'PUT', body: { seguridad: ev.target.checked } });
+          toast(ev.target.checked ? 'Revisión de seguridad activada' : 'Revisión de seguridad desactivada');
+          cargarEstado();
+        } catch (e) {
+          toast(e.message, 'bad');
+          route(true);
+        }
+      });
       const cxTxt = () => {
         const v = $('#cx-sel').value;
         return JSON.stringify(v ? conectar.packs.find((p) => p.slug === v).config : conectar.general, null, 2);
@@ -1023,7 +1155,7 @@ async function viewPlugins() {
       <span class="faint" style="font-size:13px">De tus marketplaces: ${d.marketplaces.map((m) => `${m.id} (${m.total})`).join(' · ')}</span>
     </div>
     ${d.activosGlobal.length ? h`<div class="alert alert-info" style="margin-bottom:14px">${icon('globe')}<div><b>Activos en global:</b> ${d.activosGlobal.map(nombrePlugin).join(', ')}. Claude los carga en todas partes, salvo en los perfiles aislados que no los incluyan: allí Collie los apaga.</div></div>` : ''}
-    ${d.plugins.length ? h`<div class="grid">${d.plugins.map((pl) => pluginCard(pl))}</div>` : h`<div class="panel empty">${filtro === 'mios' ? raw(out(h`Aún no usas plugins. <a class="grad" href="#/plugins?ver=todos">Mira el catálogo</a>.`)) : 'Nada coincide con la búsqueda.'}</div>`}`,
+    ${d.plugins.length ? h`<div class="grid">${d.plugins.map((pl) => pluginCard(pl))}</div>` : h`<div class="panel empty">${filtro === 'mios' ? raw(out(h`Aún no usas plugins. <a class="enlace" href="#/plugins?ver=todos">Mira el catálogo</a>.`)) : 'Nada coincide con la búsqueda.'}</div>`}`,
     mount() {
       const inp = $('#pl-q');
       let t;
@@ -1235,9 +1367,8 @@ async function enviarOrden(tipo, args, { confirmarTexto } = {}) {
     if (!d) return;
   }
   try {
-    const r = await api('/canal', { method: 'POST', body: { tipo, args, perfil: $('#a-perfil')?.value || null } });
-    toast(r.conectado ? 'Enviado a Claude' : 'En cola: se enviará cuando conectes Claude');
-    if (!location.hash.startsWith('#/asistente')) location.hash = '#/asistente';
+    const r = await api('/canal', { method: 'POST', body: { tipo, args, perfil: null } });
+    toast(r.conectado ? 'Enviado a Claude: lo que cree llegará como borrador' : 'En cola: se enviará cuando conectes Claude (Ajustes)');
     return true;
   } catch (e) {
     toast(e.message, 'bad');
@@ -1387,6 +1518,25 @@ const ACCIONES = {
     route(true);
   },
   'retirar-confirmar': (el) => ACCIONES.retirar(el),
+  async 'borrar-perfil'(el) {
+    const n = Number(el.dataset.instalado);
+    const d = await confirmar({
+      titulo: `Borrar «${el.dataset.titulo}»`,
+      texto: `${n ? 'Primero se quita de tus IAs, solo lo que instaló Collie: lo tuyo no se toca. ' : ''}Sus skills, herramientas y notas no se borran: siguen en la Biblioteca. La ficha del perfil se guarda en .collie/papelera por si la necesitas.`,
+      ok: 'Borrar perfil',
+      peligro: true,
+    });
+    if (!d) return;
+    try {
+      const r = await api(`/packs/${el.dataset.slug}`, { method: 'DELETE' });
+      PACK_STATE.delete(el.dataset.slug);
+      ESTADO = null;
+      toast(r.retiradas.length ? 'Perfil borrado y retirado de tus IAs' : 'Perfil borrado');
+      location.hash = '#/';
+    } catch (e) {
+      toast(e.message, 'bad');
+    }
+  },
   async 'quitar-fuente'(el) {
     const d = await confirmar({ titulo: 'Desconectar fuente', texto: 'Collie dejará de indexarla. Tus notas no se tocan.', ok: 'Desconectar', peligro: true });
     if (!d) return;
@@ -1445,8 +1595,6 @@ async function abrirPaleta() {
 function pintarPaleta() {
   const q = $('#palette-q').value.toLowerCase().trim();
   const vistas = [
-    { id: 'v-grafo', titulo: 'Mapa de la bóveda', descripcion: 'Ver', href: '#/grafo', icono: 'graph', tipo: 'conocimiento' },
-    { id: 'v-asist', titulo: 'Asistente Claude', descripcion: 'Ver', href: '#/asistente', icono: 'bot', tipo: 'skill' },
     { id: 'v-nueva', titulo: 'Nueva pieza', descripcion: 'Crear', href: '#/nueva', icono: 'plus', tipo: 'pack' },
   ];
   const lista = [...palItems.map((x) => ({ ...x, href: x.tipo === 'pack' ? `#/pack/${x.slug}` : `#/item/${x.id}` })), ...vistas]
@@ -1490,9 +1638,8 @@ const RUTAS = [
   [/^#\/item\/(\w+)\/([a-z0-9-]+)$/, viewItem],
   [/^#\/packs$/, viewPacks],
   [/^#\/pack\/([a-z0-9-]+)$/, viewPack],
-  [/^#\/grafo$/, viewGraph],
+  [/^#\/pack\/([a-z0-9-]+)\/piezas$/, viewPiezas],
   [/^#\/seguridad$/, viewSecurity],
-  [/^#\/asistente$/, viewAssistant],
   [/^#\/nueva(?:\/(\w+))?$/, viewNew],
   [/^#\/ajustes$/, viewSettings],
   [/^#\/fuentes$/, viewFuentes],

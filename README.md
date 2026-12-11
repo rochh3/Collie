@@ -7,8 +7,7 @@
 **Pastorea tus IAs: lo que saben, cómo trabajan y qué herramientas usan, en un solo sitio.**
 
 Guarda tus metodologías, tu conocimiento, tus skills y tus conectores MCP en una bóveda Markdown (que se abre
-en Obsidian), revísalos en busca de riesgos y prepara con un clic un perfil para **Claude Code, Codex,
-Gemini CLI, Cursor o Claude Desktop**.
+en Obsidian) y prepara con un clic un perfil para **Claude Code, Codex, Gemini CLI, Cursor o Claude Desktop**.
 
 ![Node.js](https://img.shields.io/badge/Node.js_22+-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
@@ -31,13 +30,14 @@ Cada IA guarda lo que sabe en un sitio y con un formato distinto (`~/.claude/ski
 `~/.gemini/settings.json`…). Y cuando usas la misma IA para cosas muy diferentes, todo se mezcla: las skills de
 pentesting aparecen mientras redactas un informe de cloud.
 
-Hice Collie para tener **una sola fuente de verdad** y **perfiles que no se mezclan**:
+Collie sirve para tener **una sola fuente de verdad** y **perfiles que no se mezclan**:
 
 - 📚 **Una bóveda Markdown** con cinco tipos de pieza: skills, conectores MCP, metodologías, notas de conocimiento y perfiles. Se abre en Obsidian y las piezas se enlazan con `[[wikilinks]]`.
 - 🧩 **Perfiles aislados.** Cada perfil vive en su carpeta con solo lo que necesita. Abres la IA dentro y no ve nada más.
-- 🛡️ **Revisión de seguridad antes de instalar.** Una skill o un MCP es código que tu IA ejecuta: Collie busca instrucciones ocultas, ejecución remota, robo de credenciales y dependencias sin fijar.
+- 🗂️ **Eliges qué lleva cada perfil** con un selector por tipos y categorías, con buscador y filtro por etiquetas, aunque tengas cientos de skills.
+- 🛡️ **Revisión de seguridad opcional.** Una skill o un MCP es código que tu IA ejecuta: si la activas en Ajustes, Collie busca instrucciones ocultas, ejecución remota, robo de credenciales y dependencias sin fijar antes de instalar.
 - 🔌 **Plugins de Claude Code por perfil.** Activa en cada carpeta solo los plugins del perfil y apaga los globales que no tocan.
-- 🤖 **Habla con tu sesión de Claude Code.** Pides una skill desde la web y Claude la redacta en la terminal. Llega como borrador para que la apruebes.
+- 🤖 **Conectado a Claude Code.** Claude consulta la bóveda como servidor MCP y puede proponer piezas nuevas o mejorar una existente («Mejorar con Claude»). Llegan como borrador para que las apruebes.
 - 🪶 **Sin dependencias.** Solo Node.js: nada de `npm install` ni cadena de suministro que vigilar.
 
 ## 📸 Un vistazo
@@ -46,58 +46,42 @@ Hice Collie para tener **una sola fuente de verdad** y **perfiles que no se mezc
   <tr>
     <td width="50%">
       <h3>🧩 Un perfil para cada tarea</h3>
-      Eliges qué sabrá tu IA (skills, herramientas, métodos y notas) y con qué IA lo usarás. Antes de tocar
-      nada te enseña qué ficheros va a crear, y siempre se puede deshacer.
+      Cada perfil tiene su color y su dibujo de fondo. Eliges qué sabrá tu IA y con qué IA lo usarás. Antes de
+      tocar nada te enseña qué ficheros va a crear, y siempre se puede deshacer.
     </td>
-    <td width="50%"><img src="docs/screenshots/perfil.png" alt="Ficha del perfil Seguridad ofensiva"></td>
+    <td width="50%"><img src="docs/screenshots/perfil.png" alt="Página del perfil Oficina"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/seguridad.png" alt="Revisión de seguridad de las piezas"></td>
+    <td><img src="docs/screenshots/piezas.png" alt="Selector de piezas de un perfil"></td>
     <td>
-      <h3>🛡️ Revisión de seguridad</h3>
-      Cada pieza se clasifica como segura o de riesgo bajo, medio o alto, explicando el motivo: Unicode
-      oculto, <code>curl | sh</code>, lectura de credenciales, inyección de prompt, paquetes con
-      <code>@latest</code>, MCP remotos sin TLS…
+      <h3>🗂️ Qué sabrá tu IA</h3>
+      Un selector por pestañas (skills, herramientas, métodos, notas y fuentes) con buscador, filtro por
+      etiquetas y «Solo las elegidas». Con muchas skills se agrupan por categoría y cada grupo se elige entero.
+      Los puntos de color indican en qué otros perfiles está ya cada pieza.
     </td>
   </tr>
   <tr>
     <td>
       <h3>📚 Biblioteca clasificada</h3>
-      Las skills se agrupan solas por área (Seguridad, Ofimática, Programación, Cloud…) y, dentro de
-      Seguridad, por fase: metodología, reconocimiento, vulnerabilidades web, informes…
+      Las skills se agrupan solas por área (Seguridad, Ofimática, Programación, Cloud…) y, dentro de cada
+      área, por subgrupo. Los puntos de color dicen en qué perfiles se usa cada pieza.
     </td>
     <td><img src="docs/screenshots/biblioteca.png" alt="Biblioteca de skills"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/mapa.png" alt="Mapa de la bóveda en forma de grafo"></td>
-    <td>
-      <h3>🕸️ Mapa de la bóveda</h3>
-      Un grafo con todas las piezas y sus enlaces, como el de Obsidian: se ve de un vistazo qué metodología
-      usa qué skill y en qué perfiles está.
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <h3>🤖 Asistente Claude</h3>
-      La web envía peticiones a tu sesión de Claude Code a través de un canal MCP. Claude lee la bóveda,
-      redacta la pieza y la guarda como borrador: nunca escribe directamente en algo activo.
-    </td>
-    <td><img src="docs/screenshots/asistente.png" alt="Asistente conectado a Claude Code"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/skill.png" alt="Ficha de una skill"></td>
     <td>
       <h3>📝 Fichas legibles</h3>
-      Cada pieza se ve como un documento, con su categoría, su nivel de riesgo y sus etiquetas. Se edita
-      desde la web o desde Obsidian, y se puede pedir a Claude que la mejore.
+      Cada pieza se ve como un documento, con su categoría, sus etiquetas y sus enlaces. Se edita desde la web
+      o desde Obsidian, y se puede pedir a Claude que la mejore.
     </td>
   </tr>
 </table>
 
 <div align="center">
-  <h3>🐶 Tutorial interactivo</h3>
-  <p>Un centro de misiones con recorridos guiados que señalan cada parte de la interfaz, con XP y logros. Se abre con la tecla <code>?</code>.</p>
-  <img src="docs/screenshots/tutorial.png" alt="Centro de misiones del tutorial" width="700">
+  <h3>🧭 Tutorial</h3>
+  <p>Guías cortas que recorren la app paso a paso resaltando cada parte: una visita general, el perfil de oficina por dentro y cómo crear un perfil. Se abre con la tecla <code>?</code>.</p>
+  <img src="docs/screenshots/tutorial.png" alt="Lista de guías del tutorial" width="700">
 </div>
 
 ---
@@ -109,13 +93,13 @@ Hice Collie para tener **una sola fuente de verdad** y **perfiles que no se mezc
 | | |
 |---|---|
 | **Node.js** | 22 o superior. No hay que instalar nada más |
-| **Claude Code** | Solo para el asistente. Todo lo demás funciona sin él |
+| **Claude Code** | Solo para conectarlo como MCP. Todo lo demás funciona sin él |
 
 ### 1. Arrancar
 
 ```bash
-git clone https://github.com/rochh3/Collie.git
-cd Collie
+git clone https://github.com/Cloud-Levante/collie.git
+cd collie
 npm start        # → http://127.0.0.1:4545
 ```
 
@@ -125,18 +109,18 @@ real de tus IAs. Cuando lo tengas claro, se cambia en **Ajustes**.
 ### 2. Conectar Claude Code (opcional)
 
 ```bash
-claude mcp add collie -s user -- node /ruta/a/Collie/src/mcp.mjs
+claude mcp add collie -s user -- node /ruta/a/collie/src/mcp.mjs
 claude --dangerously-load-development-channels server:collie
 ```
 
 Con la primera línea, Claude puede buscar y leer la bóveda y proponer borradores. La segunda abre el canal para
-que la web pueda enviarle peticiones. Cualquier otro cliente MCP puede conectarse igual: el JSON está en
+que la web pueda enviarle peticiones («Mejorar con Claude»). Los pasos también están en **Ajustes**. Cualquier otro cliente MCP puede conectarse igual: el JSON está en
 **Ajustes → Conectar otros modelos**.
 
 ### 3. Usarlo en el día a día
 
 1. **Importar** trae las skills y los MCP que ya usan tus IAs (solo lectura, no borra nada).
-2. **Crear perfil** agrupa lo que necesitas para un contexto, por ejemplo *Pentesting* o *Trabajo*.
+2. **Crear perfil** agrupa lo que necesitas para un contexto, por ejemplo *Oficina* o un proyecto concreto.
 3. **▶ Abrir** prepara el perfil en su carpeta y abre la IA ya dentro: Claude Code en Windows Terminal (WSL), VS Code, Cursor, Codex o Gemini CLI.
 
 ### Comandos
@@ -175,7 +159,7 @@ que la web pueda enviarle peticiones. Cualquier otro cliente MCP puede conectars
 |---|---|
 | `src/core/` | Frontmatter, bóveda, escáner, adaptadores, sincronización, canal, plugins y lanzador |
 | `src/` | `server.mjs` (web + API) y `mcp.mjs` (servidor MCP + canal) |
-| `ui/` | Interfaz sin build (ES modules), grafo y tutorial |
+| `ui/` | Interfaz sin build (ES modules), fuentes tipográficas locales y tutorial |
 | `vault/` | Bóveda de ejemplo: skills, conectores, metodologías, notas y perfiles |
 | `docs/` | Visión, requisitos, arquitectura, seguridad, pruebas, roadmap y ADRs (formato Obsidian) |
 | `test/` | `node --test` |

@@ -99,7 +99,7 @@ Collie sirve para tener **una sola fuente de verdad** y **perfiles que no se mez
 
 ```bash
 git clone https://github.com/rochh3/Collie.git
-cd collie
+cd Collie
 npm start        # → http://127.0.0.1:4545
 ```
 

@@ -1,6 +1,7 @@
 import { renderMarkdown, esc } from './md.js';
 import { PALETA, hexDe, svgParcela } from './topo.js';
 import { abrirCentro, autoArranque } from './tour.js';
+import { LOCALE, cambiarIdioma, crudo, idioma, partes, tr, trServidor, traducirDocumento } from './idioma.js';
 
 // ── Utilidades ─────────────────────────────────────────────────────────────────
 const TOKEN = document.querySelector('meta[name="collie-token"]').content;
@@ -10,12 +11,12 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
 const raw = (s) => new Raw(s);
 const out = (v) => (v instanceof Raw ? v.s : Array.isArray(v) ? v.map(out).join('') : v === null || v === undefined || v === false ? '' : esc(String(v)));
-const h = (str, ...vals) => raw(str.reduce((acc, s, i) => acc + s + (i < vals.length ? out(vals[i]) : ''), ''));
+const h = (str, ...vals) => raw(partes(str).reduce((acc, s, i) => acc + s + (i < vals.length ? out(vals[i]) : ''), ''));
 
 async function api(path, { method = 'GET', body } = {}) {
   const r = await fetch(`/api${path}`, { method, headers: { 'x-collie-token': TOKEN, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `Error ${r.status}`);
+  if (!r.ok) throw new Error(data.error ? trServidor(data.error) : `Error ${r.status}`);
   return data;
 }
 
@@ -77,26 +78,28 @@ const TIPOS = {
   conocimiento: { one: 'Nota', many: 'Notas', icon: 'book', help: 'Material de referencia que la IA consulta.' },
   pack: { one: 'Perfil', many: 'Perfiles', icon: 'package', help: 'Perfiles listos para instalar en tus IAs.' },
 };
+for (const m of Object.values(TIPOS)) for (const k of ['one', 'many', 'help']) m[k] = tr(m[k]);
 const itemIcon = (it) => (it.icono && ICONS[it.icono] ? it.icono : TIPOS[it.tipo]?.icon);
 const tile = (it) => h`<span class="ico-tile" data-tipo="${it.tipo}">${icon(itemIcon(it))}</span>`;
 const RIESGO = { ok: 'Seguro', bajo: 'Bajo', medio: 'Revisar', alto: 'Riesgo alto' };
+for (const k in RIESGO) RIESGO[k] = tr(RIESGO[k]);
 // La revisión de seguridad es opcional (Ajustes): desactivada, no se muestra nada de riesgo.
 const seg = () => !!ESTADO?.config?.seguridad;
 const riskChip = (n) => (n && seg() ? h`<span class="tag risk risk-${n}"><span class="dot"></span>${RIESGO[n]}</span>` : '');
 const draftChip = (it) => (it.estado === 'borrador' ? h`<span class="tag draft">${icon('edit')}borrador</span>` : '');
-const fecha = (iso) => (iso ? new Date(iso).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const fecha = (iso) => (iso ? new Date(iso).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) : '');
 
 function toast(msg, kind = 'ok') {
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
-  el.innerHTML = out(h`${icon(kind === 'ok' ? 'check' : 'alert')}<span>${msg}</span>`);
+  el.innerHTML = out(h`${icon(kind === 'ok' ? 'check' : 'alert')}<span>${tr(msg)}</span>`);
   $('#toasts').append(el);
   setTimeout(() => el.remove(), 4200);
 }
 
 function confirmar({ titulo, texto, ok = 'Confirmar', peligro = false, cuerpo = '' }) {
   const d = $('#confirm');
-  d.innerHTML = out(h`<form method="dialog"><h3>${titulo}</h3><p>${texto}</p>${raw(cuerpo)}<div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost" value="no">Cancelar</button><button class="btn ${peligro ? 'danger' : 'primary'}" value="si">${ok}</button></div></form>`);
+  d.innerHTML = out(h`<form method="dialog"><h3>${tr(titulo)}</h3><p>${tr(texto)}</p>${raw(cuerpo)}<div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost" value="no">Cancelar</button><button class="btn ${peligro ? 'danger' : 'primary'}" value="si">${tr(ok)}</button></div></form>`);
   d.showModal();
   return new Promise((res) => d.addEventListener('close', () => res(d.returnValue === 'si' ? d : null), { once: true }));
 }
@@ -120,20 +123,21 @@ function pintarNav() {
     h`<a href="${href}" ${raw(on ? 'aria-current="page"' : '')}><span class="n">${n}</span><span>${label}</span>${count ? h`<span class="count">${count}</span>` : ''}</a>`;
   const total = (c.skill ?? 0) + (c.mcp ?? 0) + (c.metodologia ?? 0) + (c.conocimiento ?? 0);
   $('#nav').innerHTML = out([
-    link('#/', '01', 'Mis perfiles', enPerfiles),
-    link('#/biblioteca/skill', '02', 'Biblioteca', enBiblio, total),
-    link('#/ajustes', '03', 'Ajustes', ruta.startsWith('#/ajustes')),
+    link('#/', '01', tr('Mis perfiles'), enPerfiles),
+    link('#/biblioteca/skill', '02', tr('Biblioteca'), enBiblio, total),
+    link('#/ajustes', '03', tr('Ajustes'), ruta.startsWith('#/ajustes')),
     h`<div class="sep">Herramientas</div>`,
-    link('#/importar', '', 'Importar', ruta.startsWith('#/importar')),
-    seg() ? link('#/seguridad', '', 'Seguridad', ruta.startsWith('#/seguridad'), ESTADO?.riesgo?.alto) : '',
+    link('#/importar', '', tr('Importar'), ruta.startsWith('#/importar')),
+    seg() ? link('#/seguridad', '', tr('Seguridad'), ruta.startsWith('#/seguridad'), ESTADO?.riesgo?.alto) : '',
   ]);
   $('#side-foot').innerHTML = '';
 }
 
 function pintarTop() {
   if (!ESTADO) return;
-  const dest = ESTADO.config.destino === 'real' ? 'Escribe en tu equipo' : 'Modo pruebas';
+  const dest = ESTADO.config.destino === 'real' ? tr('Escribe en tu equipo') : tr('Modo pruebas');
   $('#top-right').innerHTML = out(h`
+    <button class="btn sm ghost" data-action="idioma" lang="${idioma === 'en' ? 'es' : 'en'}" title="${idioma === 'en' ? 'Cambiar a español' : 'Switch to English'}" aria-label="${idioma === 'en' ? 'Cambiar a español' : 'Switch to English'}">${icon('globe')}${idioma === 'en' ? 'ES' : 'EN'}</button>
     <button class="btn sm tour-launch" data-action="tutorial" title="Tutorial interactivo (tecla ?)">${icon('compass')}Tutorial</button>
     <a href="#/ajustes" data-tour="modo-chip" class="status ${ESTADO.config.destino === 'real' ? 'half' : ''}" title="${ESTADO.raiz}">${icon(ESTADO.config.destino === 'real' ? 'alert' : 'lock')}${dest}</a>`);
 }
@@ -141,7 +145,7 @@ function pintarTop() {
 // ── Vistas ─────────────────────────────────────────────────────────────────────
 // Lo que lleva un pack, dicho en una línea.
 function resumenPack(p, fmap = new Map()) {
-  const n = (l, uno, muchos) => (l.length ? `${l.length} ${l.length === 1 ? uno : muchos}` : null);
+  const n = (l, uno, muchos) => (l.length ? `${l.length} ${tr(l.length === 1 ? uno : muchos)}` : null);
   return [
     n(p.componentes.skill, 'skill', 'skills'),
     n(p.componentes.mcp, 'herramienta', 'herramientas'),
@@ -160,10 +164,10 @@ const corta = (r) => (ESTADO?.home && r?.startsWith(ESTADO.home) ? '~' + r.slice
 let APPS_CACHE = null;
 
 async function lanzarPerfil(slug, { app, carpeta, prompt, recordar = true }) {
-  const t = toast(`Abriendo ${NOMBRE_APP[app] ?? app}…`);
+  const t = toast(tr`Abriendo ${NOMBRE_APP[app] ?? app}…`);
   const r = await api(`/packs/${slug}/abrir`, { method: 'POST', body: { app, carpeta: carpeta || null, prompt: prompt || '', recordar } });
-  toast(`${r.cambios ? `Perfil preparado (${r.cambios} ficheros) · ` : ''}${r.nombre} abierto en ${corta(r.carpeta)}${r.simulado ? ' (simulado)' : ''}`);
-  if (r.nota) toast(r.nota);
+  toast(tr`${r.cambios ? tr`Perfil preparado (${r.cambios} ficheros) · ` : ''}${r.nombre} abierto en ${corta(r.carpeta)}${r.simulado ? tr(' (simulado)') : ''}`);
+  if (r.nota) toast(trServidor(r.nota));
   cargarEstado();
   return r;
 }
@@ -192,7 +196,7 @@ async function abrirLanzador(slug, { directo = false } = {}) {
     </section>
     <section class="lz-sec">
       <b>2 · ¿Con qué?</b>
-      <div class="lz-apps">${apps.apps.map((a) => h`<label class="lz-app ${a.disponible ? '' : 'off'}" title="${a.motivo ?? ''}"><input type="radio" name="app" value="${a.id}" ${raw(a.id === appSel ? 'checked' : '')} ${raw(a.disponible ? '' : 'disabled')}>${icon(a.icono)}<b>${a.nombre}</b><small>${a.disponible ? a.sub : 'no instalado'}</small></label>`)}</div>
+      <div class="lz-apps">${apps.apps.map((a) => h`<label class="lz-app ${a.disponible ? '' : 'off'}" title="${trServidor(a.motivo) ?? ''}"><input type="radio" name="app" value="${a.id}" ${raw(a.id === appSel ? 'checked' : '')} ${raw(a.disponible ? '' : 'disabled')}>${icon(a.icono)}<b>${a.nombre}</b><small>${a.disponible ? trServidor(a.sub) : tr('no instalado')}</small></label>`)}</div>
     </section>
     <details class="avanzado" id="lz-pdet"><summary>Empezar con una petición (opcional)</summary>
       <textarea class="input" id="lz-prompt" placeholder="Lee el scope de este programa y propón por dónde empezar"></textarea>
@@ -252,15 +256,15 @@ async function abrirLanzador(slug, { directo = false } = {}) {
 function perfilCard(p, st, fmap, i) {
   const inst = instalacionDe(st, p.slug);
   const hex = hexDe(p);
-  const n = (l, uno, muchos) => h`<span><b>${l.length}</b> ${l.length === 1 ? uno : muchos}</span>`;
+  const n = (l, uno, muchos) => h`<span><b>${l.length}</b> ${tr(l.length === 1 ? uno : muchos)}</span>`;
   const pref = PREFS?.[p.slug];
   return h`<article class="perfil" data-slug="${p.slug}" style="--pc:${hex}">
     ${raw(svgParcela(p.slug, hex))}
     <div class="perfil-c">
-      <div class="perfil-k"><span class="num">Nº ${String(i + 1).padStart(2, '0')}</span><span aria-hidden="true">·</span><span>${p.alcance === 'global' ? 'global' : 'perfil aislado'}</span>${inst ? h`<span class="en-uso"><span class="dot" aria-hidden="true"></span>en uso</span>` : ''}</div>
+      <div class="perfil-k"><span class="num">Nº ${String(i + 1).padStart(2, '0')}</span><span aria-hidden="true">·</span><span>${p.alcance === 'global' ? 'global' : tr('perfil aislado')}</span>${inst ? h`<span class="en-uso"><span class="dot" aria-hidden="true"></span>en uso</span>` : ''}</div>
       <a class="perfil-h" href="#/pack/${p.slug}"><b>${p.titulo}</b><p>${p.descripcion}</p></a>
-      <div class="perfil-res">${n(p.componentes.skill, 'skill', 'skills')}${n(p.componentes.mcp, 'herram.', 'herram.')}${n(p.componentes.metodologia, 'método', 'métodos')}${n(p.componentes.conocimiento, 'nota', 'notas')}</div>
-      <div class="perfil-donde mono">${pref?.carpeta ? corta(pref.carpeta) : p.alcance === 'global' ? 'configuración global' : 'carpeta del perfil'}${pref?.app ? ` · ${NOMBRE_APP[pref.app]}` : ''}${p.fuentes.length ? ` · ${p.fuentes.map((f) => fmap.get(f)?.nombre ?? f).join(', ')}` : ''}</div>
+      <div class="perfil-res">${n(p.componentes.skill, 'skill', 'skills')}${n(p.componentes.mcp, 'herramienta', 'herram.')}${n(p.componentes.metodologia, 'método', 'métodos')}${n(p.componentes.conocimiento, 'nota', 'notas')}</div>
+      <div class="perfil-donde mono">${pref?.carpeta ? corta(pref.carpeta) : p.alcance === 'global' ? tr('configuración global') : tr('carpeta del perfil')}${pref?.app ? ` · ${NOMBRE_APP[pref.app]}` : ''}${p.fuentes.length ? ` · ${p.fuentes.map((f) => fmap.get(f)?.nombre ?? f).join(', ')}` : ''}</div>
       <div class="perfil-f">
         ${inst
           ? h`<button class="btn perfil-go" data-action="abrir-perfil" data-slug="${p.slug}">${icon('play')}Abrir</button>`
@@ -281,7 +285,7 @@ async function viewHome() {
   return {
     html: h`
     <section class="hero"><div>
-      <div class="hero-k">${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+      <div class="hero-k">${new Date().toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
       <h1>¿En qué vas a trabajar <em>hoy</em>?</h1>
       <p>Cada perfil prepara a tu IA para una tarea. Lo que hay en uno no aparece en los demás.</p>
     </div></section>
@@ -317,7 +321,7 @@ function packCard(p) {
 
 function itemCard(it) {
   return h`<a class="card" data-tipo="${it.tipo}" href="#/item/${it.id}">
-    <div class="card-h">${tile(it)}<div style="min-width:0"><div class="card-k">${TIPOS[it.tipo].one}${it.transporte ? ` · ${it.transporte === 'stdio' ? 'local' : 'remoto'}` : ''}</div><div class="card-t">${it.titulo}</div></div></div>
+    <div class="card-h">${tile(it)}<div style="min-width:0"><div class="card-k">${TIPOS[it.tipo].one}${it.transporte ? ` · ${it.transporte === 'stdio' ? tr('local') : tr('remoto')}` : ''}</div><div class="card-t">${it.titulo}</div></div></div>
     <p>${it.descripcion}</p>
     ${it.estado === 'borrador' || it.riesgo !== 'ok' ? h`<div class="card-f">${draftChip(it)}${riskChip(it.riesgo === 'ok' ? null : it.riesgo)}</div>` : ''}
   </a>`;
@@ -329,7 +333,7 @@ function tabsBiblioteca(activa) {
   const tabs = [
     ...Object.entries(TIPOS).filter(([t]) => t !== 'pack').map(([t, m]) => [t, `#/biblioteca/${t}`, m.icon, m.many, c[t]]),
     ['plugins', '#/plugins', 'puzzle', 'Plugins'],
-    ['fuentes', '#/fuentes', 'library', 'Tu Obsidian', ESTADO?.fuentes],
+    ['fuentes', '#/fuentes', 'library', tr('Tu Obsidian'), ESTADO?.fuentes],
   ];
   return h`<div class="seg tabs" data-tour="tabs">${tabs.map(([id, href, ic, label, n]) => h`<button data-tipo="${TIPOS[id] ? id : ''}" aria-pressed="${id === activa}" data-action="ir" data-href="${href}">${icon(ic)}${label}${n ? h`<small>${n}</small>` : ''}</button>`)}</div>`;
 }
@@ -389,7 +393,7 @@ function agrupar(items, areas) {
       cats.get(c).push(x);
     }
     const pos = (c) => (c === '' ? -1 : ORDEN_SUB.includes(c) ? ORDEN_SUB.indexOf(c) : 99);
-    out.push({ area: a, total: del.length, cats: [...cats].sort(([a1], [b1]) => pos(a1) - pos(b1) || a1.localeCompare(b1, 'es')) });
+    out.push({ area: a, total: del.length, cats: [...cats].sort(([a1], [b1]) => pos(a1) - pos(b1) || a1.localeCompare(b1, idioma)) });
   }
   return out;
 }
@@ -416,15 +420,15 @@ function selectorPiezas({ all, areas, fuentesL, sel = {}, excluir = null }) {
     return agrupar(its, areas).map((g) => {
       const conElegidas = g.cats.some(([, l]) => l.some((x) => elegido(t, x.slug)));
       return h`<details class="sel-area" data-grupo ${raw(conElegidas ? 'open' : '')}>
-        <summary>${todo(g.area.nombre)}<b>${g.area.nombre}</b><span class="sel-n"></span></summary>
-        ${g.cats.map(([c, l]) => (c && g.cats.length > 1 ? grupo(c, l.map((x) => fila(t, x))) : h`<div class="sel-g" data-grupo data-plano>${l.map((x) => fila(t, x))}</div>`))}
+        <summary>${todo(tr(g.area.nombre))}<b>${tr(g.area.nombre)}</b><span class="sel-n"></span></summary>
+        ${g.cats.map(([c, l]) => (c && g.cats.length > 1 ? grupo(tr(c), l.map((x) => fila(t, x))) : h`<div class="sel-g" data-grupo data-plano>${l.map((x) => fila(t, x))}</div>`))}
       </details>`;
     });
   };
   const etiquetas = (t) => {
     const n = new Map();
     for (const x of all.filter((y) => y.tipo === t)) for (const g of x.tags) n.set(g, (n.get(g) ?? 0) + 1);
-    const l = [...n].filter(([g, k]) => g !== 'importado' && k > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).slice(0, 14);
+    const l = [...n].filter(([g, k]) => g !== 'importado' && k > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], idioma)).slice(0, 14);
     return l.length ? h`<div class="sel-tags" role="group" aria-label="Filtrar por etiqueta">${l.map(([g, k]) => h`<button type="button" class="sel-tag" data-tag="${g}" aria-pressed="false">#${g} <small>${k}</small></button>`)}</div>` : '';
   };
   const fuentesP = fuentesL.length
@@ -434,7 +438,7 @@ function selectorPiezas({ all, areas, fuentesL, sel = {}, excluir = null }) {
         ${f.privadas.length ? h`<span class="sel-priv"><input type="checkbox" name="pk-priv" value="${f.id}" aria-label="Incluir también las carpetas privadas de ${f.nombre}" ${raw((sel.privado ?? []).includes(f.id) ? 'checked' : '')}>${icon('lock')}también las privadas</span>` : ''}
       </label>`)}</div>`
     : h`<p class="faint">Ninguna conectada. <a class="enlace" href="#/fuentes">Conectar tu Obsidian</a></p>`;
-  const pest = [...TIPOS_SEL.map(([t]) => [t, TIPOS[t].many]), ['fuente', 'Fuentes']];
+  const pest = [...TIPOS_SEL.map(([t]) => [t, TIPOS[t].many]), ['fuente', tr('Fuentes')]];
   return h`<div class="sel">
     <div class="sel-top">
       <label class="buscar sel-buscar">${icon('search')}<input type="search" class="sel-q" placeholder="Buscar por nombre, descripción o etiqueta…" autocomplete="off"></label>
@@ -461,7 +465,7 @@ function montarSelector(raiz) {
       total += n;
       $(`[data-cuenta="${pane.dataset.pane}"]`, sel).textContent = `${n}/${filas(pane).length}`;
     }
-    $('.sel-total', sel).textContent = `${total} ${total === 1 ? 'elegida' : 'elegidas'}`;
+    $('.sel-total', sel).textContent = `${total} ${total === 1 ? tr('elegida') : tr('elegidas')}`;
     for (const g of $$('[data-grupo]', sel)) {
       const fs_ = filas(g).filter((f) => !f.hidden);
       const n = fs_.filter((f) => marca(f).checked).length;
@@ -471,7 +475,7 @@ function montarSelector(raiz) {
         t.indeterminate = n > 0 && n < fs_.length;
       }
       const etq = g.querySelector(':scope > .sel-gh .sel-n, :scope > summary .sel-n');
-      if (etq) etq.textContent = n ? `${n} de ${filas(g).length}` : `${filas(g).length}`;
+      if (etq) etq.textContent = n ? tr`${n} de ${filas(g).length}` : `${filas(g).length}`;
     }
     for (const f of $$('.sel-priv input', sel)) f.disabled = !marca(f.closest('.sel-fila')).checked;
   };
@@ -579,7 +583,7 @@ async function viewLibrary([tipo = 'skill']) {
   };
   const pintar = (l) => (vista === 'lista' ? h`<div class="filas">${l.map(filaItem)}</div>` : h`<div class="grid">${l.map(itemCard)}</div>`);
   let cuerpo;
-  if (!items.length) cuerpo = h`<div class="panel empty">${q ? 'Nada coincide con la búsqueda.' : raw(out(h`Nada por aquí todavía. <a class="enlace" href="#/nueva/${tipo}">Crea la primera</a> o impórtala de tus IAs.`))}</div>`;
+  if (!items.length) cuerpo = h`<div class="panel empty">${q ? tr('Nada coincide con la búsqueda.') : raw(out(h`Nada por aquí todavía. <a class="enlace" href="#/nueva/${tipo}">Crea la primera</a> o impórtala de tus IAs.`))}</div>`;
   else if (!agrupado) cuerpo = pintar(items);
   else {
     const grupos = agrupar(items, cat.areas);
@@ -587,11 +591,11 @@ async function viewLibrary([tipo = 'skill']) {
     cuerpo = h`
       <div class="areas" data-tour="areas">
         <button class="area-chip" aria-pressed="${!areaSel}" data-action="ir" data-href="${url({ area: '' })}">Todas <small>${items.length}</small></button>
-        ${grupos.map((g) => h`<button class="area-chip" aria-pressed="${g.area.id === areaSel}" data-action="ir" data-href="${url({ area: g.area.id })}">${icon(g.area.icono)}${g.area.nombre} <small>${g.total}</small></button>`)}
+        ${grupos.map((g) => h`<button class="area-chip" aria-pressed="${g.area.id === areaSel}" data-action="ir" data-href="${url({ area: g.area.id })}">${icon(g.area.icono)}${tr(g.area.nombre)} <small>${g.total}</small></button>`)}
       </div>
       ${visibles.map((g) => h`<details class="grupo" open>
-        <summary>${icon(g.area.icono)}<b>${g.area.nombre}</b><span class="faint">${g.total}</span></summary>
-        ${g.cats.map(([c, l]) => h`${c ? h`<h4 class="subgrupo">${c} <span class="faint">${l.length}</span></h4>` : ''}${pintar(l)}`)}
+        <summary>${icon(g.area.icono)}<b>${tr(g.area.nombre)}</b><span class="faint">${g.total}</span></summary>
+        ${g.cats.map(([c, l]) => h`${c ? h`<h4 class="subgrupo">${tr(c)} <span class="faint">${l.length}</span></h4>` : ''}${pintar(l)}`)}
       </details>`)}`;
   }
   return {
@@ -646,7 +650,7 @@ async function viewItem([tipo, slug]) {
     <div class="detail-h" data-tipo="${it.tipo}">
       ${tile(it)}
       <div style="flex:1;min-width:260px">
-        <div class="row" style="gap:8px"><span class="chip" data-tipo="${it.tipo}">${TIPOS[it.tipo].one}</span>${it.clase ? h`<button class="chip clase" data-action="cambiar-categoria" data-id="${it.id}" title="Cambiar categoría">${(AREAS_CACHE?.areas.find((a) => a.id === it.clase.area)?.nombre) ?? it.clase.area}${it.clase.categoria ? ` › ${it.clase.categoria}` : ''} ${icon('edit')}</button>` : ''}${draftChip(it)}${riskChip(it.scan.nivel)}${it.tags.map((t) => h`<span class="tag">#${t}</span>`)}</div>
+        <div class="row" style="gap:8px"><span class="chip" data-tipo="${it.tipo}">${TIPOS[it.tipo].one}</span>${it.clase ? h`<button class="chip clase" data-action="cambiar-categoria" data-id="${it.id}" title="Cambiar categoría">${tr(AREAS_CACHE?.areas.find((a) => a.id === it.clase.area)?.nombre ?? it.clase.area)}${it.clase.categoria ? ` › ${tr(it.clase.categoria)}` : ''} ${icon('edit')}</button>` : ''}${draftChip(it)}${riskChip(it.scan.nivel)}${it.tags.map((t) => h`<span class="tag">#${t}</span>`)}</div>
         <h1>${it.titulo}</h1><p>${it.descripcion}</p>
       </div>
       <div class="row">
@@ -666,7 +670,7 @@ async function viewItem([tipo, slug]) {
         ${seg() ? h`<div class="aside-box">
           <h3>Seguridad</h3>
           ${it.scan.caducado ? h`<div class="alert alert-warn" style="margin-bottom:8px">${icon('alert')}<div>La pieza cambió desde que aceptaste sus hallazgos: vuelve a revisarla.</div></div>` : ''}
-          ${it.scan.hallazgos.length ? it.scan.hallazgos.map((f) => h`<div class="finding ${f.aceptado ? 'aceptado' : ''}"><span class="tag risk risk-${f.aceptado ? 'ok' : f.nivel}" style="align-self:flex-start">${f.aceptado ? 'aceptado' : f.nivel}</span><div>${f.msg}<div class="where">${f.regla} · ${f.origen}${f.linea ? `:${f.linea}` : ''}</div>${f.aceptado ? h`<div class="where">✓ ${f.motivo}</div>` : ''}</div></div>`) : h`<div class="row" style="color:var(--ok)">${icon('check')} Sin hallazgos automáticos</div>`}
+          ${it.scan.hallazgos.length ? it.scan.hallazgos.map((f) => h`<div class="finding ${f.aceptado ? 'aceptado' : ''}"><span class="tag risk risk-${f.aceptado ? 'ok' : f.nivel}" style="align-self:flex-start">${f.aceptado ? tr('aceptado') : tr(f.nivel)}</span><div>${trServidor(f.msg)}<div class="where">${f.regla} · ${f.origen}${f.linea ? `:${f.linea}` : ''}</div>${f.aceptado ? h`<div class="where">✓ ${f.motivo}</div>` : ''}</div></div>`) : h`<div class="row" style="color:var(--ok)">${icon('check')} Sin hallazgos automáticos</div>`}
           <div class="row" style="margin-top:10px;gap:6px">
             <button class="btn sm" data-action="pedir-revision" data-id="${it.id}">${icon('shield')}Revisión a fondo con Claude</button>
             ${it.scan.hallazgos.some((f) => !f.aceptado) ? h`<button class="btn sm ghost" data-action="triaje" data-id="${it.id}">${icon('check')}Es falso positivo</button>` : ''}
@@ -739,16 +743,16 @@ async function viewPack([slug]) {
   const skillsAgrupadas = (refs) => {
     const its = refs.map(resolver).filter(Boolean);
     const rotos = refs.filter((r) => !resolver(r));
-    return h`<div class="links">${agrupar(its, cats.areas).map((g) => h`<div class="links-g"><b>${icon(g.area.icono)}${g.area.nombre} <span class="faint">${g.total}</span></b>${g.cats.map(([c, l]) => h`${c ? h`<i>${c}</i>` : ''}${l.map((x) => enlace(x.id))}`)}</div>`)}${rotos.map(enlace)}</div>`;
+    return h`<div class="links">${agrupar(its, cats.areas).map((g) => h`<div class="links-g"><b>${icon(g.area.icono)}${tr(g.area.nombre)} <span class="faint">${g.total}</span></b>${g.cats.map(([c, l]) => h`${c ? h`<i>${tr(c)}</i>` : ''}${l.map((x) => enlace(x.id))}`)}</div>`)}${rotos.map(enlace)}</div>`;
   };
   const cat = (t) => {
     const l = p.componentes[t];
     if (!l.length) return '';
-    return h`<details class="cat" data-tipo="${t}"><summary><span class="ico-tile" data-tipo="${t}">${icon(TIPOS[t].icon)}</span><b>${l.length}</b> ${NOMBRE[t][l.length === 1 ? 0 : 1]}</summary>
+    return h`<details class="cat" data-tipo="${t}"><summary><span class="ico-tile" data-tipo="${t}">${icon(TIPOS[t].icon)}</span><b>${l.length}</b> ${tr(NOMBRE[t][l.length === 1 ? 0 : 1])}</summary>
       ${t === 'skill' && l.length > 10 ? skillsAgrupadas(l) : h`<div class="links">${l.map(enlace)}</div>`}</details>`;
   };
   const fuenteCat = p.fuentes.length ? h`<details class="cat" data-tipo="conocimiento"><summary><span class="ico-tile" data-tipo="conocimiento">${icon('library')}</span>${p.fuentes.map((f) => fmap.get(f)?.nombre ?? f).join(', ')}</summary>
-      <div class="links">${p.fuentes.map((f) => fmap.get(f) ? h`<a href="#/fuente/${f}" data-tipo="conocimiento"><span class="dot"></span>${fmap.get(f).nombre}<span class="spacer"></span><span class="faint" style="font-size:12px">${fmap.get(f).total} notas${p.accesoPrivado.includes(f) ? ' · incluye privadas' : ''}</span></a>` : h`<span class="faint">✕ ${f} (no conectada)</span>`)}</div></details>` : '';
+      <div class="links">${p.fuentes.map((f) => fmap.get(f) ? h`<a href="#/fuente/${f}" data-tipo="conocimiento"><span class="dot"></span>${fmap.get(f).nombre}<span class="spacer"></span><span class="faint" style="font-size:12px">${fmap.get(f).total} notas${p.accesoPrivado.includes(f) ? tr(' · incluye privadas') : ''}</span></a>` : h`<span class="faint">✕ ${f} (no conectada)</span>`)}</div></details>` : '';
 
   const plugs = p.plugins ?? [];
   const plugCat = plugs.length
@@ -831,7 +835,7 @@ function instalacionFila(i, { conPack = false } = {}) {
   const cmd = i.alcance === 'perfil' ? `cd ${i.raiz.includes(' ') ? JSON.stringify(i.raiz) : i.raiz} && claude` : null;
   return h`<div class="tl-item" data-estado="hecha">
     <span class="tl-ico">${icon(i.alcance === 'perfil' ? 'folder' : 'globe')}</span>
-    <div><div class="row">${conPack ? h`<a href="#/pack/${i.pack}"><b>${i.titulo}</b></a>` : h`<b>${i.alcance === 'perfil' ? 'Perfil aislado' : 'Global'}</b>`}<span class="tag">${i.destinos.length} IA(s)</span><span class="spacer"></span><span class="tl-meta">${fecha(i.fecha)}</span></div>
+    <div><div class="row">${conPack ? h`<a href="#/pack/${i.pack}"><b>${i.titulo}</b></a>` : h`<b>${i.alcance === 'perfil' ? tr('Perfil aislado') : 'Global'}</b>`}<span class="tag">${i.destinos.length} IA(s)</span><span class="spacer"></span><span class="tl-meta">${fecha(i.fecha)}</span></div>
       <div class="tl-meta mono">${i.raiz}</div>
       <div class="row" style="margin-top:8px;gap:6px">
         ${cmd ? h`<button class="btn sm" data-action="copiar" data-text="${cmd}">${icon('terminal')}Copiar «abrir perfil»</button>` : ''}
@@ -863,12 +867,12 @@ function diffLines(a, b) {
   let skipped = 0;
   res.forEach((r, k) => {
     if (keep[k]) {
-      if (skipped) outp.push({ t: 'gap', l: `… ${skipped} líneas sin cambios` });
+      if (skipped) outp.push({ t: 'gap', l: tr`… ${skipped} líneas sin cambios` });
       skipped = 0;
       outp.push(r);
     } else skipped++;
   });
-  if (skipped) outp.push({ t: 'gap', l: `… ${skipped} líneas sin cambios` });
+  if (skipped) outp.push({ t: 'gap', l: tr`… ${skipped} líneas sin cambios` });
   return outp;
 }
 
@@ -889,13 +893,13 @@ function pintarPlan(slug, plan, contenedor = '#plan') {
       ${comandos.length ? h`<details class="avanzado"><summary>O ábrelo tú desde una terminal</summary>${comandos.map((l) => h`<div class="row" style="margin-top:6px"><pre class="snippet" style="flex:1;margin:0">${l.comando}</pre><button class="btn sm" data-action="copiar" data-msg="Copiado: pégalo en una terminal" data-text="${l.comando}">${icon('copy')}</button></div>`)}</details>` : ''}
     </div>`;
   const detalles = h`<details class="avanzado"><summary>Ver qué ficheros cambian (${nCambios})</summary>
-      ${plan.avisos.length ? h`<div class="alert alert-info">${icon('alert')}<div><ul>${plan.avisos.map((a) => h`<li>${a}</li>`)}</ul></div></div>` : ''}
+      ${plan.avisos.length ? h`<div class="alert alert-info">${icon('alert')}<div><ul>${plan.avisos.map((a) => h`<li>${trServidor(a)}</li>`)}</ul></div></div>` : ''}
       <p class="faint mono" style="font-size:12px">${plan.raiz}</p>
       ${[...porDestino].map(([d, cs]) => h`
         <div class="panel" style="overflow:hidden;margin-top:10px">
           <div class="dest-h">${icon(d === 'retirada' ? 'power' : 'bot')}${plan.nombres?.[d] ?? d}<span class="faint" style="font-weight:400;font-size:13px">${cs.filter((c) => c.accion !== 'sin cambios').length} cambio(s)</span></div>
           ${cs.map((c) => h`<details class="plan-file">
-            <summary><span class="act act-${c.accion === 'sin cambios' ? 'sin' : c.accion}">${c.accion}</span><span class="path">${c.ruta}</span><span class="why">${[...new Set(c.detalle)].join(' · ')}</span></summary>
+            <summary><span class="act act-${c.accion === 'sin cambios' ? 'sin' : c.accion}">${tr(c.accion)}</span><span class="path">${c.ruta}</span><span class="why">${[...new Set(c.detalle)].map(trServidor).join(' · ')}</span></summary>
             <div class="diff">${diffLines(c.antes, c.despues).map((r) => h`<div class="${r.t}">${r.t === 'add' ? '+ ' : r.t === 'del' ? '- ' : r.t === 'gap' ? '' : '  '}${r.l}</div>`)}</div>
           </details>`)}
         </div>`)}
@@ -912,7 +916,7 @@ function pintarPlan(slug, plan, contenedor = '#plan') {
   const seguridad = !seg() ? '' : plan.bloqueado
     ? h`<div class="alert alert-bad">${icon('alert')}<div><b>Bloqueado por seguridad.</b> Estas piezas tienen algo sospechoso; ábrelas y, si es un falso positivo, márcalo en su ficha.<ul>${plan.seguridad.filter((s) => s.nivel === 'alto').map((s) => h`<li><a class="wikilink" href="#/item/${s.id}">${s.titulo}</a></li>`)}</ul></div></div>`
     : malos.length
-      ? h`<details class="alert alert-warn"><summary>${icon('shield')}<b>${malos.length} pieza(s) para revisar</b> (no bloquean)</summary><ul>${malos.map((s) => h`<li><a class="wikilink" href="#/item/${s.id}">${s.titulo}</a>: ${s.hallazgos.filter((x) => !x.aceptado).map((x) => x.msg).join(' ')}</li>`)}</ul></details>`
+      ? h`<details class="alert alert-warn"><summary>${icon('shield')}<b>${malos.length} pieza(s) para revisar</b> (no bloquean)</summary><ul>${malos.map((s) => h`<li><a class="wikilink" href="#/item/${s.id}">${s.titulo}</a>: ${s.hallazgos.filter((x) => !x.aceptado).map((x) => trServidor(x.msg)).join(' ')}</li>`)}</ul></details>`
       : h`<div class="ok-line">${icon('shield')}Revisión de seguridad: todo bien</div>`;
 
   let cuerpo;
@@ -921,13 +925,13 @@ function pintarPlan(slug, plan, contenedor = '#plan') {
   } else if (nCambios === 0) {
     cuerpo = h`<div class="exito">${icon('check')}<div><b>Instalado y al día.</b></div></div>${bloqueComando()}`;
   } else {
-    const partes = [cuenta('crear') && `${cuenta('crear')} fichero(s) nuevos`, cuenta('modificar') && `${cuenta('modificar')} actualizados`, cuenta('borrar') && `${cuenta('borrar')} que ya no hacen falta`].filter(Boolean).join(', ');
-    cuerpo = h`<p style="margin:0 0 12px">${partes}. ${plan.alcance === 'perfil' ? 'Todo dentro de la carpeta del perfil.' : ''}</p>
+    const partes = [cuenta('crear') && tr`${cuenta('crear')} fichero(s) nuevos`, cuenta('modificar') && tr`${cuenta('modificar')} actualizados`, cuenta('borrar') && tr`${cuenta('borrar')} que ya no hacen falta`].filter(Boolean).join(', ');
+    cuerpo = h`<p style="margin:0 0 12px">${partes}. ${plan.alcance === 'perfil' ? tr('Todo dentro de la carpeta del perfil.') : ''}</p>
       <div class="row">
         ${plan.bloqueado ? h`<label class="row faint" style="font-size:13px"><input type="checkbox" id="forzar"> Entiendo el riesgo, instalar igualmente</label>` : ''}
         <button class="btn primary lg" data-action="abrir-perfil" data-slug="${slug}">${icon('play')}Preparar y abrir</button>
         <button class="btn" data-action="aplicar" data-slug="${slug}">${icon('send')}Solo instalar</button>
-        <span class="faint" style="font-size:13px">${ESTADO?.config.destino === 'real' ? 'Se escribirá en tu equipo. Se puede deshacer.' : 'Modo pruebas: no toca tus IAs reales.'}</span>
+        <span class="faint" style="font-size:13px">${ESTADO?.config.destino === 'real' ? tr('Se escribirá en tu equipo. Se puede deshacer.') : tr('Modo pruebas: no toca tus IAs reales.')}</span>
       </div>`;
   }
   $(contenedor).innerHTML = out(h`<div class="stack">${cuerpo}${seguridad}${nCambios ? detalles : ''}</div>`);
@@ -946,8 +950,8 @@ async function viewSecurity() {
       ${scans.map((s) => h`<div class="tl-item" data-tipo="${s.tipo}">
         <span class="ico-tile" data-tipo="${s.tipo}" style="width:28px;height:28px">${icon(TIPOS[s.tipo].icon)}</span>
         <div><div class="row"><a href="#/item/${s.id}"><b>${s.titulo}</b></a><span class="faint mono">${s.id}</span><span class="spacer"></span>${riskChip(s.nivel)}</div>
-        ${s.hallazgos.filter((f) => !f.aceptado).map((f) => h`<div class="finding"><span class="tag risk risk-${f.nivel}">${f.nivel}</span><div>${f.msg}<div class="where">${f.regla} · ${f.origen}${f.linea ? `:${f.linea}` : ''}</div></div></div>`)}
-        ${s.aceptados ? h`<details class="aceptados"><summary>${icon('check')}${s.aceptados} hallazgo(s) revisados y aceptados como falso positivo</summary>${s.hallazgos.filter((f) => f.aceptado).map((f) => h`<div class="finding aceptado"><span class="tag risk risk-ok">aceptado</span><div>${f.msg}<div class="where">${f.origen}${f.linea ? `:${f.linea}` : ''} · ✓ ${f.motivo}</div></div></div>`)}</details>` : ''}</div>
+        ${s.hallazgos.filter((f) => !f.aceptado).map((f) => h`<div class="finding"><span class="tag risk risk-${f.nivel}">${tr(f.nivel)}</span><div>${trServidor(f.msg)}<div class="where">${f.regla} · ${f.origen}${f.linea ? `:${f.linea}` : ''}</div></div></div>`)}
+        ${s.aceptados ? h`<details class="aceptados"><summary>${icon('check')}${s.aceptados} hallazgo(s) revisados y aceptados como falso positivo</summary>${s.hallazgos.filter((f) => f.aceptado).map((f) => h`<div class="finding aceptado"><span class="tag risk risk-ok">aceptado</span><div>${trServidor(f.msg)}<div class="where">${f.origen}${f.linea ? `:${f.linea}` : ''} · ✓ ${f.motivo}</div></div></div>`)}</details>` : ''}</div>
       </div>`)}
     </div>`,
   };
@@ -965,15 +969,15 @@ async function viewNew([tipo = 'skill']) {
     <div class="seg" style="margin-bottom:18px">${Object.entries(TIPOS).map(([t, m]) => h`<button data-tipo="${t}" aria-pressed="${t === tipo}" data-action="ir" data-href="#/nueva/${t}">${icon(m.icon)}${m.one}</button>`)}</div>
     <form id="nf" class="two">
       <div class="panel pad stack">
-        <label class="field"><span>Título</span><input class="input" name="titulo" required maxlength="80" placeholder="${tipo === 'skill' ? 'Preparar actas de reunión' : tipo === 'mcp' ? 'Calendario' : tipo === 'pack' ? 'Equipo comercial' : 'Cómo preparamos propuestas'}"></label>
-        <label class="field"><span>Descripción</span><input class="input" name="descripcion" maxlength="300" placeholder="Qué es y cuándo usarlo"><small>${tipo === 'skill' ? 'La IA decide si usar la skill leyendo esto: di QUÉ hace y CUÁNDO.' : 'Una frase.'}</small></label>
+        <label class="field"><span>Título</span><input class="input" name="titulo" required maxlength="80" placeholder="${tipo === 'skill' ? tr('Preparar actas de reunión') : tipo === 'mcp' ? tr('Calendario') : tipo === 'pack' ? tr('Equipo comercial') : tr('Cómo preparamos propuestas')}"></label>
+        <label class="field"><span>Descripción</span><input class="input" name="descripcion" maxlength="300" placeholder="Qué es y cuándo usarlo"><small>${tipo === 'skill' ? tr('La IA decide si usar la skill leyendo esto: di QUÉ hace y CUÁNDO.') : tr('Una frase.')}</small></label>
         <label class="field"><span>Etiquetas</span><input class="input" name="tags" placeholder="oficina, ventas"></label>
         ${tipo === 'mcp' ? h`
           <label class="field"><span>Tipo de conexión</span><select class="input" name="transporte"><option value="stdio">Local (programa en este equipo)</option><option value="http">Remoto (URL)</option></select></label>
           <label class="field"><span>Comando / URL</span><input class="input mono" name="command" placeholder="npx  ó  https://…"></label>
           <label class="field"><span>Argumentos</span><input class="input mono" name="args" placeholder="-y @paquete/servidor@1.2.3"><small>Separados por espacios. Fija la versión (@1.2.3) para evitar sorpresas.</small></label>
           <label class="field"><span>Variables secretas (solo nombres)</span><input class="input mono" name="variables" placeholder="API_TOKEN"><small>Los valores se guardan en Ajustes → Credenciales, nunca en la bóveda.</small></label>` : ''}
-        ${tipo === 'pack' ? h`<div class="field"><span>Color</span><div class="row colores">${Object.entries(PALETA).map(([k, c], i) => h`<label class="color" style="--pc:${raw(c.hex)}" title="${c.nombre}"><input type="radio" name="color" value="${k}" ${raw(i === 0 ? 'checked' : '')}><i aria-hidden="true"></i><span class="sr">${c.nombre}</span></label>`)}</div><small>Distingue el perfil en todas partes. Su parcela (el dibujo de fondo) se genera sola.</small></div>` : ''}
+        ${tipo === 'pack' ? h`<div class="field"><span>Color</span><div class="row colores">${Object.entries(PALETA).map(([k, c], i) => h`<label class="color" style="--pc:${raw(c.hex)}" title="${tr(c.nombre)}"><input type="radio" name="color" value="${k}" ${raw(i === 0 ? 'checked' : '')}><i aria-hidden="true"></i><span class="sr">${tr(c.nombre)}</span></label>`)}</div><small>Distingue el perfil en todas partes. Su parcela (el dibujo de fondo) se genera sola.</small></div>` : ''}
         ${tipo === 'pack' ? h`
           <label class="field"><span>¿Dónde se instala?</span><select class="input" name="alcance"><option value="perfil">Perfil aislado: su propia carpeta de trabajo (recomendado)</option><option value="global">Global: en todas partes</option></select></label>
           <label class="field"><span>Carpeta del perfil</span><input class="input mono" name="carpeta" placeholder="~/perfiles-ia/<nombre>"><small>Opcional. Abre tu IA en esta carpeta para trabajar con este perfil.</small></label>` : ''}
@@ -994,7 +998,7 @@ async function viewNew([tipo = 'skill']) {
       f.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' && ev.target.matches('input:not([type="checkbox"]):not([type="radio"]), select')) ev.preventDefault();
       });
-      f.cuerpo.addEventListener('input', () => ($('#nprev').innerHTML = renderMarkdown(f.cuerpo.value, resolver) || '<span class="faint">Vista previa</span>'));
+      f.cuerpo.addEventListener('input', () => ($('#nprev').innerHTML = renderMarkdown(f.cuerpo.value, resolver) || crudo`<span class="faint">Vista previa</span>`));
       f.addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const fd = new FormData(f);
@@ -1046,7 +1050,7 @@ async function viewSettings() {
         <form id="sf" class="row"><input class="input mono" name="nombre" placeholder="GITHUB_TOKEN" style="flex:1;min-width:140px"><input class="input" name="valor" type="password" placeholder="valor (vacío = borrar)" style="flex:1;min-width:140px" autocomplete="off"><button class="btn">Guardar</button></form>
       </div>
       <div class="panel pad stack" id="conectar-claude" style="grid-column:1/-1">
-        <div class="row"><b>${icon('terminal')} Conectar Claude Code</b><span class="spacer"></span><span class="status ${canal.conectado ? (canal.canal ? 'on' : 'half') : ''}"><span class="dot"></span>${canal.conectado ? (canal.canal ? 'Conectado' : 'Conectado sin canal') : 'Sin conectar'}</span></div>
+        <div class="row"><b>${icon('terminal')} Conectar Claude Code</b><span class="spacer"></span><span class="status ${canal.conectado ? (canal.canal ? 'on' : 'half') : ''}"><span class="dot"></span>${canal.conectado ? (canal.canal ? tr('Conectado') : tr('Conectado sin canal')) : tr('Sin conectar')}</span></div>
         <p class="muted" style="margin:0;font-size:13.5px">Una sola vez. Con la conexión, «Mejorar con Claude» y las propuestas de piezas nuevas llegan a tu sesión de la terminal, y lo que cree vuelve como borrador.</p>
         <ol class="steps">
           <li><div>Registra Collie como servidor MCP:<pre class="snippet">claude mcp add collie -s user -- node ${canal.mcpJson.mcpServers.collie.args[0]}</pre></div></li>
@@ -1062,7 +1066,7 @@ async function viewSettings() {
       </div>
       <div class="panel pad stack">
         <b>${icon('bot')} IAs en este equipo</b>
-        ${st.destinos.map((d) => h`<div class="row"><span class="tag ${d.instalado ? 'risk-ok' : ''}"><span class="dot"></span>${d.instalado ? 'Detectada' : 'No encontrada'}</span><b>${d.nombre}</b><span class="faint">${d.fabricante}</span></div>`)}
+        ${st.destinos.map((d) => h`<div class="row"><span class="tag ${d.instalado ? 'risk-ok' : ''}"><span class="dot"></span>${d.instalado ? tr('Detectada') : tr('No encontrada')}</span><b>${d.nombre}</b><span class="faint">${d.fabricante}</span></div>`)}
       </div>
       <div class="panel pad stack">
         <b>${icon('book')} Bóveda</b>
@@ -1128,7 +1132,7 @@ const nombrePlugin = (id) => id.split('@')[0];
 function pluginCard(pl, packs) {
   return h`<div class="card plugin" data-id="${pl.id}">
     <div class="card-h"><span class="ico-tile" data-tipo="pack">${icon('puzzle')}</span><div style="min-width:0"><div class="card-k">${pl.marketplace}${pl.categoria ? ` · ${pl.categoria}` : ''}</div><div class="card-t">${pl.nombre}</div></div></div>
-    <p>${pl.descripcion || 'Sin descripción.'}</p>
+    <p>${pl.descripcion || tr('Sin descripción.')}</p>
     <div class="card-f">
       ${pl.activoGlobal ? h`<span class="tag risk-medio" title="Lo ve Claude en todas las carpetas, salvo en los perfiles que lo apagan">${icon('globe')}activo en global</span>` : ''}
       ${pl.descargado ? h`<span class="tag risk-ok">${icon('check')}descargado${pl.version ? ` · ${pl.version}` : ''}</span>` : ''}
@@ -1155,7 +1159,7 @@ async function viewPlugins() {
       <span class="faint" style="font-size:13px">De tus marketplaces: ${d.marketplaces.map((m) => `${m.id} (${m.total})`).join(' · ')}</span>
     </div>
     ${d.activosGlobal.length ? h`<div class="alert alert-info" style="margin-bottom:14px">${icon('globe')}<div><b>Activos en global:</b> ${d.activosGlobal.map(nombrePlugin).join(', ')}. Claude los carga en todas partes, salvo en los perfiles aislados que no los incluyan: allí Collie los apaga.</div></div>` : ''}
-    ${d.plugins.length ? h`<div class="grid">${d.plugins.map((pl) => pluginCard(pl))}</div>` : h`<div class="panel empty">${filtro === 'mios' ? raw(out(h`Aún no usas plugins. <a class="enlace" href="#/plugins?ver=todos">Mira el catálogo</a>.`)) : 'Nada coincide con la búsqueda.'}</div>`}`,
+    ${d.plugins.length ? h`<div class="grid">${d.plugins.map((pl) => pluginCard(pl))}</div>` : h`<div class="panel empty">${filtro === 'mios' ? raw(out(h`Aún no usas plugins. <a class="enlace" href="#/plugins?ver=todos">Mira el catálogo</a>.`)) : tr('Nada coincide con la búsqueda.')}</div>`}`,
     mount() {
       const inp = $('#pl-q');
       let t;
@@ -1205,7 +1209,7 @@ async function viewFuentes() {
         const f = Object.fromEntries(new FormData(ev.target));
         try {
           const r = await api('/fuentes', { method: 'POST', body: { ...f, id: slugifyUI(f.nombre) } });
-          toast(`Conectada: ${r.total} notas`);
+          toast(tr`Conectada: ${r.total} notas`);
           location.hash = `#/fuente/${r.id}`;
         } catch (e) {
           toast(e.message, 'bad');
@@ -1224,7 +1228,7 @@ async function viewFuente([id]) {
   if (!f) return { html: h`<div class="panel empty">Fuente no encontrada.</div>` };
   const porCarpeta = new Map();
   for (const n of notas) {
-    const c = n.carpeta || '(raíz)';
+    const c = n.carpeta || tr('(raíz)');
     if (!porCarpeta.has(c)) porCarpeta.set(c, []);
     porCarpeta.get(c).push(n);
   }
@@ -1246,7 +1250,7 @@ async function viewFuente([id]) {
       <aside class="panel">
         <div class="aside-box"><h3>Acceso</h3>
           <p class="muted" style="margin:0 0 8px;font-size:13px">La IA solo consulta esta fuente en los perfiles que la incluyan, a través del conector de Collie de ese perfil.</p>
-          <div class="links">${packsCon.length ? packsCon.map((p) => h`<a href="#/pack/${p.slug}" data-tipo="pack"><span class="dot"></span>${p.titulo}<span class="spacer"></span><span class="faint" style="font-size:12px">${p.accesoPrivado?.includes(id) ? '+ privadas' : 'sin privadas'}</span></a>`) : h`<span class="faint">Ningún pack la usa todavía.</span>`}</div>
+          <div class="links">${packsCon.length ? packsCon.map((p) => h`<a href="#/pack/${p.slug}" data-tipo="pack"><span class="dot"></span>${p.titulo}<span class="spacer"></span><span class="faint" style="font-size:12px">${p.accesoPrivado?.includes(id) ? tr('+ privadas') : tr('sin privadas')}</span></a>`) : h`<span class="faint">Ningún pack la usa todavía.</span>`}</div>
         </div>
         <div class="aside-box"><h3>Carpetas privadas</h3><div class="row">${f.privadas.length ? f.privadas.map((x) => h`<span class="tag">${icon('lock')}${x}</span>`) : h`<span class="faint">—</span>`}</div></div>
         <div class="aside-box"><h3>Ignoradas</h3><div class="row">${f.excluir.length ? f.excluir.map((x) => h`<span class="tag">${x}</span>`) : h`<span class="faint">—</span>`}</div></div>
@@ -1350,7 +1354,7 @@ async function viewImportar() {
         if (!skills.length && !mcps.length) return toast('Marca algo para importar', 'bad');
         try {
           const r = await api('/importar', { method: 'POST', body: { skills, mcps, copiarSecretos: $('#copsec').checked } });
-          toast(`Importadas ${r.hechos.length} pieza(s)${r.omitidos.length ? ` · ${r.omitidos.length} omitidas` : ''}`);
+          toast(tr`Importadas ${r.hechos.length} pieza(s)${r.omitidos.length ? tr` · ${r.omitidos.length} omitidas` : ''}`);
           route(true);
         } catch (e) {
           toast(e.message, 'bad');
@@ -1378,17 +1382,18 @@ async function enviarOrden(tipo, args, { confirmarTexto } = {}) {
 const ACCIONES = {
   ir: (el) => (location.hash = el.dataset.href),
   tutorial: () => abrirCentro(),
+  idioma: () => cambiarIdioma(),
   async 'cambiar-categoria'(el) {
     const [cat, todos, it] = await Promise.all([AREAS_CACHE ?? api('/categorias'), api('/items?tipo=skill'), api(`/items/${el.dataset.id}`)]);
     AREAS_CACHE = cat;
     const existentes = [...new Set(todos.map((x) => x.clase?.categoria).filter(Boolean))].sort();
     const d = await confirmar({
       titulo: 'Categoría de la skill',
-      texto: `«${it.titulo}». Se guarda en Collie; la skill no se modifica.`,
+      texto: tr`«${it.titulo}». Se guarda en Collie; la skill no se modifica.`,
       ok: 'Guardar',
-      cuerpo: `<div class="stack"><label class="field"><span>Categoría</span><select class="input" id="cc-area">${cat.areas.map((a) => `<option value="${esc(a.id)}" ${a.id === it.clase.area ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></label>
+      cuerpo: crudo`<div class="stack"><label class="field"><span>Categoría</span><select class="input" id="cc-area">${cat.areas.map((a) => `<option value="${esc(a.id)}" ${a.id === it.clase.area ? 'selected' : ''}>${esc(tr(a.nombre))}</option>`).join('')}</select></label>
         <label class="field"><span>Subgrupo (opcional)</span><input class="input" id="cc-cat" list="cc-list" value="${esc(it.clase.categoria ?? '')}" placeholder="p. ej. Reconocimiento, Favoritas…"><datalist id="cc-list">${existentes.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></label>
-        ${it.clase.manual ? '<label class="row faint" style="font-size:13px"><input type="checkbox" id="cc-auto"> Volver a la clasificación automática</label>' : ''}</div>`,
+        ${it.clase.manual ? crudo`<label class="row faint" style="font-size:13px"><input type="checkbox" id="cc-auto"> Volver a la clasificación automática</label>` : ''}</div>`,
     });
     if (!d) return;
     const auto = $('#cc-auto', d)?.checked;
@@ -1403,12 +1408,12 @@ const ACCIONES = {
   async 'plugin-anadir'(el) {
     const packs = (await api('/items?tipo=pack')).filter((p) => !p.tags.includes('demo'));
     const id = el.dataset.id;
-    const d = await confirmar({ titulo: `Añadir «${nombrePlugin(id)}»`, texto: 'Elige el perfil. Solo estará activo cuando abras ese perfil.', ok: 'Añadir', cuerpo: `<select class="input" id="pl-pack">${packs.map((p) => `<option value="${esc(p.slug)}" ${p.plugins?.includes(id) ? 'disabled' : ''}>${esc(p.titulo)}${p.plugins?.includes(id) ? ' (ya lo tiene)' : ''}</option>`).join('')}</select>` });
+    const d = await confirmar({ titulo: tr`Añadir «${nombrePlugin(id)}»`, texto: 'Elige el perfil. Solo estará activo cuando abras ese perfil.', ok: 'Añadir', cuerpo: `<select class="input" id="pl-pack">${packs.map((p) => `<option value="${esc(p.slug)}" ${p.plugins?.includes(id) ? 'disabled' : ''}>${esc(p.titulo)}${p.plugins?.includes(id) ? tr(' (ya lo tiene)') : ''}</option>`).join('')}</select>` });
     if (!d) return;
     const slug = $('#pl-pack', d).value;
     await api(`/packs/${slug}/plugins`, { method: 'POST', body: { id } });
     PACK_STATE.delete(slug);
-    toast(`Añadido. Se activará al abrir el perfil.`);
+    toast('Añadido. Se activará al abrir el perfil.');
     route(true);
   },
   async 'plugin-quitar'(el) {
@@ -1420,16 +1425,16 @@ const ACCIONES = {
   async 'plugin-detalle'(el) {
     const p = await api(`/plugins/detalle?id=${encodeURIComponent(el.dataset.id)}`);
     const a = p.analisis;
-    const partes = a.revisable ? [a.skills && `${a.skills} skills`, a.comandos && `${a.comandos} comandos`, a.agentes && `${a.agentes} agentes`, a.mcp.length && `${a.mcp.length} conectores`, a.hooks && 'hooks'].filter(Boolean).join(' · ') : '';
+    const partes = a.revisable ? [a.skills && `${a.skills} skills`, a.comandos && tr`${a.comandos} comandos`, a.agentes && tr`${a.agentes} agentes`, a.mcp.length && tr`${a.mcp.length} conectores`, a.hooks && 'hooks'].filter(Boolean).join(' · ') : '';
     await confirmar({
       titulo: p.nombre,
       texto: p.descripcion || '',
       ok: 'Cerrar',
       cuerpo: out(h`<div class="stack" style="font-size:13.5px">
         <div class="row"><span class="tag">${p.marketplace}</span>${p.version ? h`<span class="tag">v${p.version}</span>` : ''}${p.autor ? h`<span class="faint">${p.autor}</span>` : ''}${riskChip(a.revisable ? a.nivel : null)}</div>
-        ${a.revisable ? h`<div><b>Trae:</b> ${partes || 'nada reconocible'}</div>
-          ${a.hallazgos.length ? h`<div style="max-height:220px;overflow:auto">${a.hallazgos.map((f) => h`<div class="finding"><span class="tag risk risk-${f.nivel}">${f.nivel}</span><div>${f.msg}<div class="where">${f.origen}${f.linea ? `:${f.linea}` : ''}</div></div></div>`)}</div>` : h`<div class="ok-line">${icon('shield')}Sin hallazgos en sus textos</div>`}`
-        : h`<div class="faint">${a.motivo}</div>`}
+        ${a.revisable ? h`<div><b>Trae:</b> ${partes || tr('nada reconocible')}</div>
+          ${a.hallazgos.length ? h`<div style="max-height:220px;overflow:auto">${a.hallazgos.map((f) => h`<div class="finding"><span class="tag risk risk-${f.nivel}">${tr(f.nivel)}</span><div>${trServidor(f.msg)}<div class="where">${f.origen}${f.linea ? `:${f.linea}` : ''}</div></div></div>`)}</div>` : h`<div class="ok-line">${icon('shield')}Sin hallazgos en sus textos</div>`}`
+        : h`<div class="faint">${trServidor(a.motivo)}</div>`}
         <div class="faint">Id: <span class="mono">${p.id}</span></div></div>`),
     });
   },
@@ -1471,7 +1476,7 @@ const ACCIONES = {
       S.ultima = await api(`/packs/${slug}/aplicar`, { method: 'POST', body: { destinos: [...S.sel], forzar, alcance: S.alcance } });
       S.plan = await api(`/packs/${slug}/plan`, { method: 'POST', body: { destinos: [...S.sel], alcance: S.alcance } });
       S.plan.lanzar = S.plan.lanzar?.length ? S.plan.lanzar : lanzar;
-      toast(`Pack instalado (${S.ultima.ficheros.length} ficheros)`);
+      toast(tr`Pack instalado (${S.ultima.ficheros.length} ficheros)`);
       await route(true);
       $('#plan')?.scrollIntoView({ block: 'start' });
     } catch (e) {
@@ -1501,8 +1506,8 @@ const ACCIONES = {
   async retirar(el) {
     const plan = await api('/instalaciones/retirar/plan', { method: 'POST', body: { clave: el.dataset.clave } });
     const n = plan.cambios.filter((c) => c.accion !== 'sin cambios');
-    const lista = n.map((c) => `<div class="mono" style="font-size:12px"><span class="act act-${esc(c.accion)}">${esc(c.accion)}</span> ${esc(c.ruta)}</div>`).join('');
-    const d = await confirmar({ titulo: `Retirar «${plan.pack.titulo}»`, texto: `Se quitará solo lo que instaló Collie (${plan.alcance}, ${n.length} fichero(s)). Lo tuyo no se toca y se puede deshacer.`, ok: 'Retirar', peligro: true, cuerpo: `<div style="max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:4px">${lista}</div>` });
+    const lista = n.map((c) => `<div class="mono" style="font-size:12px"><span class="act act-${esc(c.accion)}">${esc(tr(c.accion))}</span> ${esc(c.ruta)}</div>`).join('');
+    const d = await confirmar({ titulo: tr`Retirar «${plan.pack.titulo}»`, texto: tr`Se quitará solo lo que instaló Collie (${plan.alcance}, ${n.length} fichero(s)). Lo tuyo no se toca y se puede deshacer.`, ok: 'Retirar', peligro: true, cuerpo: `<div style="max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:4px">${lista}</div>` });
     if (!d) return;
     const reg = await api('/instalaciones/retirar', { method: 'POST', body: { clave: el.dataset.clave } });
     const S = PACK_STATE.get(plan.pack.slug);
@@ -1511,7 +1516,7 @@ const ACCIONES = {
     route(true);
   },
   async triaje(el) {
-    const d = await confirmar({ titulo: 'Marcar como falso positivo', texto: 'Los hallazgos actuales de esta pieza dejarán de bloquear su instalación. Si la pieza cambia, tendrás que revisarla de nuevo.', ok: 'Aceptar hallazgos', cuerpo: '<textarea class="input" id="motivo" placeholder="Motivo: p. ej. son payloads de ejemplo de una skill de pentesting"></textarea>' });
+    const d = await confirmar({ titulo: 'Marcar como falso positivo', texto: 'Los hallazgos actuales de esta pieza dejarán de bloquear su instalación. Si la pieza cambia, tendrás que revisarla de nuevo.', ok: 'Aceptar hallazgos', cuerpo: crudo`<textarea class="input" id="motivo" placeholder="Motivo: p. ej. son payloads de ejemplo de una skill de pentesting"></textarea>` });
     if (!d) return;
     await api('/triaje', { method: 'POST', body: { id: el.dataset.id, motivo: $('#motivo', d).value } });
     toast('Hallazgos aceptados');
@@ -1521,8 +1526,8 @@ const ACCIONES = {
   async 'borrar-perfil'(el) {
     const n = Number(el.dataset.instalado);
     const d = await confirmar({
-      titulo: `Borrar «${el.dataset.titulo}»`,
-      texto: `${n ? 'Primero se quita de tus IAs, solo lo que instaló Collie: lo tuyo no se toca. ' : ''}Sus skills, herramientas y notas no se borran: siguen en la Biblioteca. La ficha del perfil se guarda en .collie/papelera por si la necesitas.`,
+      titulo: tr`Borrar «${el.dataset.titulo}»`,
+      texto: tr`${n ? tr('Primero se quita de tus IAs, solo lo que instaló Collie: lo tuyo no se toca. ') : ''}Sus skills, herramientas y notas no se borran: siguen en la Biblioteca. La ficha del perfil se guarda en .collie/papelera por si la necesitas.`,
       ok: 'Borrar perfil',
       peligro: true,
     });
@@ -1556,14 +1561,14 @@ const ACCIONES = {
     enviarOrden(el.dataset.tipo, { [el.dataset.arg]: v }, { confirmarTexto: el.dataset.tipo === 'prompt' ? v : null }).then((ok) => ok && ($(`#${el.dataset.src}`).value = ''));
   },
   async 'pedir-mejora'(el) {
-    const d = await confirmar({ titulo: 'Mejorar con Claude', texto: 'Claude propondrá una versión nueva como borrador (no sobrescribe la actual). ¿Alguna indicación?', ok: 'Pedir', cuerpo: '<textarea class="input" id="ind" placeholder="Opcional: más corta, añade ejemplos…"></textarea>' });
+    const d = await confirmar({ titulo: 'Mejorar con Claude', texto: 'Claude propondrá una versión nueva como borrador (no sobrescribe la actual). ¿Alguna indicación?', ok: 'Pedir', cuerpo: crudo`<textarea class="input" id="ind" placeholder="Opcional: más corta, añade ejemplos…"></textarea>` });
     if (!d) return;
     const ins = $('#ind', d).value.trim();
     enviarOrden('mejorar', { id: el.dataset.id, ...(ins ? { instrucciones: ins } : {}) });
   },
   'pedir-revision': (el) => enviarOrden('revisar-seguridad', { id: el.dataset.id }),
   async recomendar() {
-    const d = await confirmar({ titulo: '¿Qué pack me conviene?', texto: 'Cuéntale a Claude a qué te dedicas y qué tareas haces con la IA.', ok: 'Preguntar', cuerpo: '<textarea class="input" id="perf" placeholder="Soy administrativa en una gestoría: correos, facturas, resúmenes de normativa…"></textarea>' });
+    const d = await confirmar({ titulo: '¿Qué pack me conviene?', texto: 'Cuéntale a Claude a qué te dedicas y qué tareas haces con la IA.', ok: 'Preguntar', cuerpo: crudo`<textarea class="input" id="perf" placeholder="Soy administrativa en una gestoría: correos, facturas, resúmenes de normativa…"></textarea>` });
     if (!d) return;
     const p = $('#perf', d).value.trim();
     if (p) enviarOrden('recomendar-pack', { perfil: p });
@@ -1595,7 +1600,7 @@ async function abrirPaleta() {
 function pintarPaleta() {
   const q = $('#palette-q').value.toLowerCase().trim();
   const vistas = [
-    { id: 'v-nueva', titulo: 'Nueva pieza', descripcion: 'Crear', href: '#/nueva', icono: 'plus', tipo: 'pack' },
+    { id: 'v-nueva', titulo: tr('Nueva pieza'), descripcion: tr('Crear'), href: '#/nueva', icono: 'plus', tipo: 'pack' },
   ];
   const lista = [...palItems.map((x) => ({ ...x, href: x.tipo === 'pack' ? `#/pack/${x.slug}` : `#/item/${x.id}` })), ...vistas]
     .filter((x) => !q || `${x.titulo} ${x.descripcion} ${(x.tags ?? []).join(' ')}`.toLowerCase().includes(q))
@@ -1681,5 +1686,6 @@ async function route(soft = false) {
 }
 
 window.addEventListener('hashchange', () => route());
+traducirDocumento();
 cargarEstado().then(() => route()).then(autoArranque);
 setInterval(() => cargarEstado().catch(() => {}), 5000);

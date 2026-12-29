@@ -1,6 +1,8 @@
 // Tutorial guiado: recorre la interfaz paso a paso, resaltando cada parte. Sin dependencias.
 // El progreso (guías hechas y por dónde ibas) se guarda en localStorage: solo comodidad, si falla el tutorial sigue funcionando.
 
+import { crudo, tr } from './idioma.js';
+
 const CLAVE = 'collie-tutorial-v1';
 const leer = () => {
   try {
@@ -32,11 +34,11 @@ const pasosPerfil = (slug, nombre, queVe) => [
   {
     cap: 'Tu perfil',
     ruta: '#/',
-    titulo: `Un perfil solo para ${nombre}`,
-    texto: `La idea: que tu IA trabaje **solo** con lo de ${nombre}.\n\nCada perfil es una **carpeta**. Si abres Claude en esa carpeta, solo ve lo de ese perfil.`,
+    titulo: tr`Un perfil solo para ${nombre}`,
+    texto: tr`La idea: que tu IA trabaje **solo** con lo de ${nombre}.\n\nCada perfil es una **carpeta**. Si abres Claude en esa carpeta, solo ve lo de ese perfil.`,
   },
   { cap: 'Tu perfil', ruta: '#/', sel: [`.perfil[data-slug="${slug}"] .perfil-h`, '.perfil .perfil-h'], titulo: 'Este es el perfil', texto: '**Haz clic** en su nombre para abrirlo.', accion: 'click', espera: '[data-tour="componentes"]' },
-  { cap: 'Tu perfil', sel: '[data-tour="componentes"]', titulo: '1 · Qué sabrá tu IA', texto: `Lo único que verá: ${queVe}.\nPulsa un grupo si quieres ver qué hay dentro.`, interactivo: true },
+  { cap: 'Tu perfil', sel: '[data-tour="componentes"]', titulo: '1 · Qué sabrá tu IA', texto: tr`Lo único que verá: ${queVe}.\nPulsa un grupo si quieres ver qué hay dentro.`, interactivo: true },
   { cap: 'Tu perfil', sel: '[data-tour="destinos"]', titulo: '2 · Con qué IA', texto: 'Marca dónde lo quieres. Con **Claude Code** basta.', interactivo: true },
   { cap: 'Abrir', sel: '[data-tour="instalar"]', titulo: '3 · Abrir', texto: 'Pulsa **Abrir** y Collie lo prepara y abre tu IA **ya dentro del perfil**.\nCon **Elegir carpeta y programa** decides dónde (p. ej. la carpeta de un proyecto) y con qué (terminal, VS Code…).', interactivo: true },
   {
@@ -69,7 +71,7 @@ export const GUIAS = {
     titulo: 'Tu perfil de oficina',
     sub: 'Correos, actas y documentos, sin nada más',
     min: 2,
-    pasos: pasosPerfil('oficina', 'la oficina', 'las skills para redactar correos, preparar actas, resumir documentos y analizar hojas de cálculo'),
+    pasos: pasosPerfil('oficina', tr('la oficina'), tr('las skills para redactar correos, preparar actas, resumir documentos y analizar hojas de cálculo')),
   },
   crear: {
     titulo: 'Crear un perfil',
@@ -120,7 +122,7 @@ async function esperar(sel, ms = 5000) {
 
 function montarCapas() {
   const raiz = nodo('div', 'tour');
-  raiz.innerHTML = `
+  raiz.innerHTML = crudo`
     <div class="tour-bloq" data-b="t"></div><div class="tour-bloq" data-b="r"></div><div class="tour-bloq" data-b="b"></div><div class="tour-bloq" data-b="l"></div>
     <div class="tour-spot"><i></i></div>
     <section class="tour-card" role="dialog" aria-live="polite" aria-label="Tutorial"></section>`;
@@ -139,19 +141,19 @@ function pintarTarjeta(m, i, el) {
   const ultimo = i === m.pasos.length - 1;
   const pct = Math.round(((i + 1) / m.pasos.length) * 100);
   c.dataset.modo = paso.accion === 'click' && el ? 'click' : 'info';
-  c.innerHTML = `
+  c.innerHTML = crudo`
     <header>
-      <span class="tour-paso">Paso ${i + 1} de ${m.pasos.length} · ${esc(paso.cap)}</span>
+      <span class="tour-paso">Paso ${i + 1} de ${m.pasos.length} · ${esc(tr(paso.cap))}</span>
       <button class="tour-x" data-t="salir" title="Salir (Esc)" aria-label="Salir">✕</button>
     </header>
-    <h3>${esc(paso.titulo)}</h3>
-    <div class="tour-txt">${fmt(paso.texto)}</div>
-    ${c.dataset.modo === 'click' ? '<div class="tour-hint">Haz clic en lo resaltado para seguir.</div>' : ''}
+    <h3>${esc(tr(paso.titulo))}</h3>
+    <div class="tour-txt">${fmt(tr(paso.texto))}</div>
+    ${c.dataset.modo === 'click' ? crudo`<div class="tour-hint">Haz clic en lo resaltado para seguir.</div>` : ''}
     <footer>
       <div class="tour-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
       <div class="tour-btns">
-        ${i > 0 ? '<button class="tour-b ghost" data-t="atras" aria-label="Atrás">←</button>' : ''}
-        ${c.dataset.modo === 'click' ? '<button class="tour-b ghost" data-t="hazlo">Hacerlo por mí</button>' : `<button class="tour-b primary" data-t="sig">${i === 0 ? 'Empezar' : ultimo ? 'Terminar' : 'Siguiente'}</button>`}
+        ${i > 0 ? crudo`<button class="tour-b ghost" data-t="atras" aria-label="Atrás">←</button>` : ''}
+        ${c.dataset.modo === 'click' ? crudo`<button class="tour-b ghost" data-t="hazlo">Hacerlo por mí</button>` : `<button class="tour-b primary" data-t="sig">${i === 0 ? tr('Empezar') : ultimo ? tr('Terminar') : tr('Siguiente')}</button>`}
       </div>
     </footer>`;
   c.classList.remove('in');
@@ -315,7 +317,7 @@ function cerrar(conAviso) {
   setTimeout(() => r.remove(), 300);
   T = null;
   if (conAviso) {
-    const n = nodo('div', 'tour-nota', 'Puedes seguir donde lo dejaste desde <b>Tutorial</b>.');
+    const n = nodo('div', 'tour-nota', crudo`Puedes seguir donde lo dejaste desde <b>Tutorial</b>.`);
     document.body.append(n);
     setTimeout(() => n.classList.add('out'), 2600);
     setTimeout(() => n.remove(), 3000);
@@ -337,13 +339,13 @@ function terminar() {
   Object.assign(bloq[0].style, { width: '100%', height: '100%' });
   const otras = Object.entries(GUIAS).filter(([k]) => !p.hechas[k]);
   card.dataset.modo = 'fin';
-  card.innerHTML = `
+  card.innerHTML = crudo`
     <header><span class="tour-paso">Guía terminada</span></header>
-    <h3>${esc(m.titulo)}</h3>
-    <p class="tour-txt">${otras.length ? `Te queda${otras.length > 1 ? 'n' : ''} ${otras.length} guía${otras.length > 1 ? 's' : ''} más, por si te sirven.` : 'Has visto todas las guías. Puedes repetirlas cuando quieras desde <b>Tutorial</b>.'}</p>
+    <h3>${esc(tr(m.titulo))}</h3>
+    <p class="tour-txt">${otras.length === 1 ? tr('Te queda 1 guía más, por si te sirve.') : otras.length ? tr`Te quedan ${otras.length} guías más, por si te sirven.` : crudo`Has visto todas las guías. Puedes repetirlas cuando quieras desde <b>Tutorial</b>.`}</p>
     <footer><div class="tour-btns" style="margin-left:auto">
       <button class="tour-b ghost" data-t="salir">Cerrar</button>
-      ${otras.length ? '<button class="tour-b primary" data-fin="centro">Ver las guías</button>' : ''}
+      ${otras.length ? crudo`<button class="tour-b primary" data-fin="centro">Ver las guías</button>` : ''}
     </div></footer>`;
   card.classList.remove('in');
   void card.offsetWidth;
@@ -364,7 +366,7 @@ export function abrirCentro() {
   p.visto = true;
   guardar(p);
   const c = nodo('div', 'tour-centro');
-  c.innerHTML = `
+  c.innerHTML = crudo`
     <div class="tc-panel" role="dialog" aria-modal="true" aria-label="Tutorial">
       <button class="tour-x" data-c="x" aria-label="Cerrar">✕</button>
       <div class="tc-head">
@@ -378,10 +380,10 @@ export function abrirCentro() {
       <div class="tc-list">
         ${Object.entries(GUIAS).map(([id, m], k) => {
           const enCurso = p.pos?.id === id && p.pos.i > 0 && !p.hechas[id];
-          return `<button class="tc-mision ${p.hechas[id] ? 'hecha' : ''}" data-m="${id}">
+          return crudo`<button class="tc-mision ${p.hechas[id] ? 'hecha' : ''}" data-m="${id}">
             <span class="tc-n">${String(k + 1).padStart(2, '0')}</span>
-            <span class="tc-body"><b>${esc(m.titulo)}</b><small>${esc(m.sub)} · ${m.pasos.length} pasos, unos ${m.min} min</small></span>
-            <span class="tc-tag">${p.hechas[id] ? 'Hecha' : enCurso ? `Seguir en el paso ${p.pos.i + 1}` : 'Empezar'}</span>
+            <span class="tc-body"><b>${esc(tr(m.titulo))}</b><small>${esc(tr(m.sub))} · ${m.pasos.length} pasos, unos ${m.min} min</small></span>
+            <span class="tc-tag">${p.hechas[id] ? tr('Hecha') : enCurso ? tr`Seguir en el paso ${p.pos.i + 1}` : tr('Empezar')}</span>
           </button>`;
         }).join('')}
       </div>

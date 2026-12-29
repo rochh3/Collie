@@ -1,5 +1,7 @@
 // Markdown → HTML seguro (todo se escapa antes de dar formato). Soporta lo que usa la bóveda:
 // títulos, listas (y casillas), tablas, código, citas, callouts de Obsidian (> [!tip]) y [[wikilinks]].
+import { tr } from './idioma.js';
+
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function inline(s, resolver) {
@@ -9,7 +11,7 @@ function inline(s, resolver) {
   t = t.replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, ref, alias) => {
     const r = resolver?.(ref.trim());
     const label = alias ?? (r ? r.titulo : ref);
-    return r ? `<a class="wikilink" href="${esc(r.href ?? `#/item/${r.id}`)}" data-tipo="${r.tipo}">${label}</a>` : `<span class="wikilink roto" title="No existe en la bóveda">${label}</span>`;
+    return r ? `<a class="wikilink" href="${esc(r.href ?? `#/item/${r.id}`)}" data-tipo="${r.tipo}">${label}</a>` : `<span class="wikilink roto" title="${tr('No existe en la bóveda')}">${label}</span>`;
   });
   t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>').replace(/(^|\W)_([^_]+)_(?=\W|$)/g, '$1<em>$2</em>');

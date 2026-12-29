@@ -4,6 +4,8 @@
 
 # Collie
 
+**Español** · [English](README.en.md)
+
 **Pastorea tus IAs: lo que saben, cómo trabajan y qué herramientas usan, en un solo sitio.**
 
 Guarda tus metodologías, tu conocimiento, tus skills y tus conectores MCP en una bóveda Markdown (que se abre
@@ -14,8 +16,9 @@ en Obsidian) y prepara con un clic un perfil para **Claude Code, Codex, Gemini C
 ![MCP](https://img.shields.io/badge/MCP-Claude_Code-D97757?style=for-the-badge&logo=anthropic&logoColor=white)
 ![Obsidian](https://img.shields.io/badge/Obsidian-7C3AED?style=for-the-badge&logo=obsidian&logoColor=white)
 
-![Tests](https://img.shields.io/badge/tests-45_pasan-2ea44f?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-51_pasan-2ea44f?style=flat-square)
 ![Dependencias](https://img.shields.io/badge/dependencias-0-2ea44f?style=flat-square)
+![Idiomas](https://img.shields.io/badge/interfaz-español_|_english-2ea44f?style=flat-square)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-blue?style=flat-square)
 
 <img src="docs/screenshots/perfiles.png" alt="Pantalla principal de Collie con los perfiles Oficina, Seguridad ofensiva y Trabajo" width="900">
@@ -38,6 +41,7 @@ Collie sirve para tener **una sola fuente de verdad** y **perfiles que no se mez
 - 🛡️ **Revisión de seguridad opcional.** Una skill o un MCP es código que tu IA ejecuta: si la activas en Ajustes, Collie busca instrucciones ocultas, ejecución remota, robo de credenciales y dependencias sin fijar antes de instalar.
 - 🔌 **Plugins de Claude Code por perfil.** Activa en cada carpeta solo los plugins del perfil y apaga los globales que no tocan.
 - 🤖 **Conectado a Claude Code.** Claude consulta la bóveda como servidor MCP y puede proponer piezas nuevas o mejorar una existente («Mejorar con Claude»). Llegan como borrador para que las apruebes.
+- 🌍 **En español y en inglés.** Un botón en la barra superior cambia el idioma de toda la interfaz, tutorial incluido. Tus notas se quedan como las escribiste.
 - 🪶 **Sin dependencias.** Solo Node.js: nada de `npm install` ni cadena de suministro que vigilar.
 
 ## 📸 Un vistazo
@@ -77,6 +81,12 @@ Collie sirve para tener **una sola fuente de verdad** y **perfiles que no se mez
     </td>
   </tr>
 </table>
+
+<div align="center">
+  <h3>🌍 En tu idioma</h3>
+  <p>El botón <b>EN / ES</b> cambia la interfaz al momento y lo recuerda. La bóveda de ejemplo está en español.</p>
+  <img src="docs/screenshots/en/perfiles.png" alt="Pantalla principal de Collie en inglés" width="700">
+</div>
 
 <div align="center">
   <h3>🧭 Tutorial</h3>
@@ -130,7 +140,7 @@ que la web pueda enviarle peticiones («Mejorar con Claude»). Los pasos tambié
 | `npm start` | Arranca la web y la API en `127.0.0.1:4545` |
 | `npm run dev` | Igual, reiniciando al cambiar el código |
 | `npm run mcp` | Arranca el servidor MCP (stdio) |
-| `npm test` | Ejecuta los 45 tests (`node --test`) |
+| `npm test` | Ejecuta los 51 tests (`node --test`) |
 
 ---
 
@@ -153,13 +163,14 @@ que la web pueda enviarle peticiones («Mejorar con Claude»). Los pasos tambié
 - **La bóveda es la verdad.** Las IAs reciben copias generadas; nada se escribe sin enseñar antes el diff, y se puede deshacer.
 - **Adaptadores por IA** (`src/core/adapters.mjs`): saben dónde y en qué formato entiende cada herramienta una skill, un MCP o unas instrucciones.
 - **El hub también es un MCP.** Claude Code, Codex o Gemini consultan la bóveda en vivo con `collie_buscar`, `collie_leer` y `collie_listar_packs`, y proponen piezas con `collie_guardar_borrador`.
+- **Interfaz en dos idiomas** (`ui/idioma.js`): el español del código es la clave y `ui/en.js` guarda su traducción. Un test falla si algún texto se queda sin traducir.
 - **Decisiones documentadas** en `docs/ADR/`: bóveda Markdown, cero dependencias, canal MCP y perfiles por carpeta.
 
 | Carpeta | Contenido |
 |---|---|
 | `src/core/` | Frontmatter, bóveda, escáner, adaptadores, sincronización, canal, plugins y lanzador |
 | `src/` | `server.mjs` (web + API) y `mcp.mjs` (servidor MCP + canal) |
-| `ui/` | Interfaz sin build (ES modules), fuentes tipográficas locales y tutorial |
+| `ui/` | Interfaz sin build (ES modules), fuentes tipográficas locales, tutorial y textos en inglés (`en.js`) |
 | `vault/` | Bóveda de ejemplo: skills, conectores, metodologías, notas y perfiles |
 | `docs/` | Visión, requisitos, arquitectura, seguridad, pruebas, roadmap y ADRs (formato Obsidian) |
 | `test/` | `node --test` |

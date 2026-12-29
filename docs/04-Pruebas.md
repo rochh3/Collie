@@ -8,7 +8,7 @@ tags: [collie, pruebas]
 
 # Pruebas
 
-Ejecutar: `npm test` (Node test runner, sin dependencias). **Resultado 2026-12-01: 32/32 ✅** (~4 s). Los tests usan `test/fixtures/vault`, no la bóveda personal.
+Ejecutar: `npm test` (Node test runner, sin dependencias). **Resultado 2026-12-29: 51/51 ✅** (~4 s). Los tests usan `test/fixtures/vault`, no la bóveda personal.
 
 ## Automáticas (`test/`)
 | Área | Qué se comprueba | Requisitos |
